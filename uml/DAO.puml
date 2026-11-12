@@ -1,0 +1,55 @@
+@startuml
+' DAO模式UML类图
+
+class ScoreRecord {
+    - String playerName
+    - int score
+    - String time
+    + ScoreRecord(String playerName, int score, String time)
+    + getPlayerName(): String
+    + getScore(): int
+    + getTime(): String
+    + toString(): String
+}
+
+interface ScoreDAO {
+    + addRecord(ScoreRecord record): void
+    + getAllRecords(): List<ScoreRecord>
+    + getTopRecords(int n): List<ScoreRecord>
+}
+
+class ScoreDAOImpl implements ScoreDAO {
+    - String filePath
+    + ScoreDAOImpl(String difficulty)
+    + addRecord(ScoreRecord record): void
+    + getAllRecords(): List<ScoreRecord>
+    + getTopRecords(int n): List<ScoreRecord>
+    - saveToFile(List<ScoreRecord>): void
+    - loadFromFile(): List<ScoreRecord>
+}
+
+class Game {
+    - ScoreDAO scoreDAO
+    - int score
+    + gameOver(): void
+    + showLeaderboard(): void
+}
+
+Game --> ScoreDAO
+ScoreDAOImpl ..> ScoreRecord
+ScoreDAO ..> ScoreRecord
+
+note right of ScoreDAO
+    DAO接口：定义数据访问操作
+end note
+
+note right of ScoreDAOImpl
+    DAO实现：具体的文件读写操作
+    每个难度对应一个文件
+end note
+
+note right of ScoreRecord
+    实体类：封装一条分数记录
+end note
+
+@enduml

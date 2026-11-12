@@ -1,0 +1,17 @@
+@startuml
+'https://plantuml.com/class-diagram
+
+class HeroAircraft {
+    - static HeroAircraft instance
+    - HeroAircraft()
+    + static getInstance():HeroAircraft
+}
+
+note right of HeroAircraft
+    单例模式实现：
+    1. 私有静态实例
+    2. 私有构造函数
+    3. 公共静态方法获取实例
+end note
+
+@enduml

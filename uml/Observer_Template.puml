@@ -1,0 +1,97 @@
+@startuml
+
+' 观察者模式 - 炸弹/冰冻道具
+
+interface Subject {
+    + attach(Observer): void
+    + detach(Observer): void
+    + notifyObservers(String effect): void
+}
+
+interface Observer {
+    + update(String effect): void
+}
+
+class BombSupply implements Subject {
+    - List<Observer> observers
+    + activate(HeroAircraft): void
+    + attach(Observer): void
+    + detach(Observer): void
+    + notifyObservers(String effect): void
+}
+
+class FreezeSupply implements Subject {
+    - List<Observer> observers
+    + activate(HeroAircraft): void
+    + attach(Observer): void
+    + detach(Observer): void
+    + notifyObservers(String effect): void
+}
+
+class EnemyAircraft implements Observer {
+    + update(String effect): void
+}
+
+class Game implements Observer {
+    + update(String effect): void
+}
+
+Subject --> Observer
+BombSupply ..> Subject
+FreezeSupply ..> Subject
+EnemyAircraft ..> Observer
+Game ..> Observer
+
+' 模板模式 - 三种游戏难度
+
+abstract class BaseGame {
+    + action(): void
+    # createEnemy(): void
+    # createBoss(): void
+    # difficultyProgression(): void
+    # {abstract} getEnemySpawnCycle(): double
+    # {abstract} getShootCycle(): double
+    # {abstract} getBossHp(): int
+    # {abstract} canSpawnBoss(): boolean
+}
+
+class EasyGame extends BaseGame {
+    + getEnemySpawnCycle(): double
+    + getShootCycle(): double
+    + getBossHp(): int
+    + canSpawnBoss(): boolean
+}
+
+class NormalGame extends BaseGame {
+    + getEnemySpawnCycle(): double
+    + getShootCycle(): double
+    + getBossHp(): int
+    + canSpawnBoss(): boolean
+}
+
+class HardGame extends BaseGame {
+    + getEnemySpawnCycle(): double
+    + getShootCycle(): double
+    + getBossHp(): int
+    + canSpawnBoss(): boolean
+}
+
+BaseGame <|-- EasyGame
+BaseGame <|-- NormalGame
+BaseGame <|-- HardGame
+
+note right of BaseGame
+    模板方法模式：
+    action()是模板方法
+    定义了游戏流程
+    子类实现具体差异
+end note
+
+note right of Subject
+    观察者模式：
+    炸弹/冰冻道具作为被观察者
+    敌机和游戏作为观察者
+    道具生效时通知所有观察者
+end note
+
+@enduml

@@ -1,0 +1,93 @@
+@startuml
+' 设计模式类图
+
+' 单例模式
+class HeroAircraft {
+    - static HeroAircraft instance
+    - HeroAircraft()
+    + static getInstance():HeroAircraft
+}
+
+' 策略模式
+interface ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+class StraightShootStrategy implements ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+class ScatterShootStrategy implements ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+class CircleShootStrategy implements ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+class DoubleRowShootStrategy implements ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+class FanShootStrategy implements ShootStrategy {
+    + shoot(AbstractAircraft aircraft):List<BaseBullet>
+}
+
+' 简单工厂模式
+class SupplyFactory {
+    + static createSupply(String type, int x, int y):BaseSupply
+}
+
+' 工厂方法模式
+interface EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+class MobEnemyFactory implements EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+class EliteEnemyFactory implements EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+class ElitePlusEnemyFactory implements EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+class AceEnemyFactory implements EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+class BossEnemyFactory implements EnemyFactory {
+    + createEnemy(int locationX, int locationY, int speedX, int speedY, int hp):AbstractAircraft
+}
+
+' 关联关系
+HeroAircraft o-- ShootStrategy
+EliteEnemy o-- ShootStrategy
+ElitePlusEnemy o-- ShootStrategy
+AceEnemy o-- ShootStrategy
+BossEnemy o-- ShootStrategy
+
+SupplyFactory ..> BaseSupply
+EnemyFactory ..> AbstractAircraft
+
+' 设计模式说明
+note right of HeroAircraft
+    单例模式：确保只有一个HeroAircraft实例
+end note
+
+note right of ShootStrategy
+    策略模式：不同的弹道策略实现
+end note
+
+note right of SupplyFactory
+    简单工厂模式：创建不同类型的道具
+end note
+
+note right of EnemyFactory
+    工厂方法模式：创建不同类型的敌机
+end note
+
+@enduml
