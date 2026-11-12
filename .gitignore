@@ -1,0 +1,11 @@
+# IntelliJ IDEA local project settings
+.idea/
+*.iml
+
+# Java build output
+out/
+*.class
+
+# Operating system files
+.DS_Store
+Thumbs.db
