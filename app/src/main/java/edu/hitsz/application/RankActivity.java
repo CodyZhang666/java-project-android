@@ -60,9 +60,9 @@ public class RankActivity extends Activity {
 
     private void refresh() {
         TextView title = findViewById(R.id.rank_title);
-        title.setText(selected.label + "排行榜");
+        title.setText(getString(R.string.rank_title, selected.label));
         try {
-            emptyView.setText("暂无成绩");
+            emptyView.setText(R.string.rank_empty);
             adapter.replaceScores(dao.getScores(selected.name()));
         } catch (IOException e) {
             Log.e("RankActivity", "Cannot read scores", e);

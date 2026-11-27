@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.text.InputFilter;
 import android.util.Log;
 import android.widget.EditText;
@@ -13,8 +17,7 @@ import edu.hitsz.dao.ScoreDao;
 import edu.hitsz.dao.ScoreStorage;
 import java.io.IOException;
 import java.util.UUID;
-import android.os.Handler;
-import android.os.Looper;
+import edu.hitsz.aircraftwar.R;
 
 public class GameActivity extends Activity {
     static final String DIFFICULTY = "difficulty";
@@ -26,6 +29,8 @@ public class GameActivity extends Activity {
     private String roundId;
     private long finishedAt;
     private Integer finalScore;
+    private boolean resumed;
+    private AlertDialog pauseDialog;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -51,21 +56,54 @@ public class GameActivity extends Activity {
             if (audio != null) audio.setBossPresent(present);
         });
         surface = new BaseGame(this, game, score -> main.post(() -> showResult(score, "")));
-        setContentView(surface);
+        setContentView(R.layout.activity_game);
+        FrameLayout gameContainer = findViewById(R.id.game_container);
+        gameContainer.addView(surface, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        findViewById(R.id.pause_game).setOnClickListener(view -> showPause());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (audio != null) audio.setActive(true);
-        if (surface != null) surface.setActive(true);
+        resumed = true;
+        updatePlayback();
     }
 
     @Override
     protected void onPause() {
-        if (surface != null) surface.setActive(false);
-        if (audio != null) audio.setActive(false);
+        resumed = false;
+        updatePlayback();
         super.onPause();
+    }
+
+    private void updatePlayback() {
+        boolean active = resumed && pauseDialog == null && !isFinishing();
+        if (audio != null) audio.setActive(active);
+        if (surface != null) surface.setActive(active && finalScore == null);
+    }
+
+    private void showPause() {
+        if (finalScore != null || pauseDialog != null || isFinishing()) return;
+        pauseDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.game_paused)
+                .setMessage(R.string.game_pause_message)
+                .setPositiveButton(R.string.game_continue, null)
+                .setNegativeButton(R.string.game_quit, (dialog, which) -> finish())
+                .create();
+        pauseDialog.setOnDismissListener(dialog -> {
+            pauseDialog = null;
+            updatePlayback();
+        });
+        updatePlayback();
+        pauseDialog.show();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (surface != null && finalScore == null) showPause();
+        else super.onBackPressed();
     }
 
     @Override
@@ -95,6 +133,9 @@ public class GameActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         finalScore = score;
         if (finishedAt == 0) finishedAt = System.currentTimeMillis();
+        if (pauseDialog != null) pauseDialog.dismiss();
+        View pauseButton = findViewById(R.id.pause_game);
+        if (pauseButton != null) pauseButton.setVisibility(View.GONE);
         if (audio != null) audio.finishGame();
         nameInput = new EditText(this);
         nameInput.setSingleLine();
