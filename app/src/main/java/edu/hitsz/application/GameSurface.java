@@ -7,26 +7,33 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.SystemClock;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
+import edu.hitsz.basic.AbstractFlyingObject;
+import java.util.List;
 import android.view.SurfaceView;
-import edu.hitsz.aircraftwar.R;
 import static edu.hitsz.application.GameField.HEIGHT;
 import static edu.hitsz.application.GameField.WIDTH;
 
 public final class GameSurface extends SurfaceView implements SurfaceHolder.Callback, Runnable {
-    private static final long TICK_MS = 40;
     private final Bitmap background;
-    private final Bitmap hero;
+    private final BaseGame game;
+    private final Paint hud = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private volatile TouchTarget touchTarget;
+    private int backgroundOffset;
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Rect backgroundRect = new Rect(0, 0, WIDTH, HEIGHT);
     private volatile Viewport viewport;
     private volatile boolean running;
     private Thread worker;
 
-    public GameSurface(Context context, Bitmap background) {
+    public GameSurface(Context context, BaseGame game) {
         super(context);
-        this.background = background;
-        hero = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.hero);
+        this.game = game;
+        background = ImageManager.background(getResources(), game.backgroundResource);
+        hud.setColor(Color.WHITE);
+        hud.setTextSize(22);
+        hud.setShadowLayer(4, 0, 1, Color.BLACK);
         getHolder().addCallback(this);
     }
 
@@ -64,6 +71,10 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
     public void run() {
         while (running) {
             long start = SystemClock.uptimeMillis();
+            TouchTarget target = touchTarget;
+            if (target != null && !game.isOver()) game.moveHero(target.x, target.y);
+            game.tick();
+            if (!game.isOver()) backgroundOffset = (backgroundOffset + 1) % HEIGHT;
             Canvas canvas = getHolder().lockCanvas();
             if (canvas != null) {
                 try {
@@ -72,8 +83,9 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                     getHolder().unlockCanvasAndPost(canvas);
                 }
             }
+            if (game.isOver()) return;
             try {
-                Thread.sleep(Math.max(1, TICK_MS - (SystemClock.uptimeMillis() - start)));
+                Thread.sleep(Math.max(1, BaseGame.TICK_MS - (SystemClock.uptimeMillis() - start)));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;
@@ -88,10 +100,63 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
         canvas.translate(frame.left, frame.top);
         canvas.scale(frame.scale, frame.scale);
         canvas.clipRect(0, 0, WIDTH, HEIGHT);
+        backgroundRect.set(0, backgroundOffset - HEIGHT, WIDTH, backgroundOffset);
         canvas.drawBitmap(background, null, backgroundRect, bitmapPaint);
-        canvas.drawBitmap(hero, (WIDTH - hero.getWidth()) / 2f,
-                HEIGHT - 1.5f * hero.getHeight(), bitmapPaint);
+        backgroundRect.offset(0, HEIGHT);
+        canvas.drawBitmap(background, null, backgroundRect, bitmapPaint);
+        drawObjects(canvas, game.enemyBullets);
+        drawObjects(canvas, game.heroBullets);
+        drawObjects(canvas, game.enemyAircrafts);
+        drawObjects(canvas, game.supplies);
+        drawObject(canvas, game.heroAircraft);
+        canvas.drawText("得分 " + game.score + "    生命 " + game.heroAircraft.getHp(), 14, 32, hud);
+        if (game.isOver()) canvas.drawText("游戏结束", WIDTH / 2f - 44, HEIGHT / 2f, hud);
         canvas.restore();
+    }
+
+    private void drawObjects(Canvas canvas, List<? extends AbstractFlyingObject> objects) {
+        for (AbstractFlyingObject object : objects) drawObject(canvas, object);
+    }
+
+    private void drawObject(Canvas canvas, AbstractFlyingObject object) {
+        Bitmap bitmap = object.getImage();
+        canvas.drawBitmap(bitmap, object.getLocationX() - bitmap.getWidth() / 2f,
+                object.getLocationY() - bitmap.getHeight() / 2f, bitmapPaint);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        Viewport frame = viewport;
+        if (frame == null) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_MOVE:
+                touchTarget = new TouchTarget((event.getX() - frame.left) / frame.scale,
+                        (event.getY() - frame.top) / frame.scale);
+                break;
+            case MotionEvent.ACTION_UP:
+                performClick();
+                break;
+            default:
+                break;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean performClick() {
+        super.performClick();
+        return true;
+    }
+
+    private static final class TouchTarget {
+        final float x;
+        final float y;
+
+        TouchTarget(float x, float y) {
+            this.x = x;
+            this.y = y;
+        }
     }
 
     private static final class Viewport {
