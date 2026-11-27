@@ -6,6 +6,6 @@ public final class ScoreStorage {
     private ScoreStorage() {}
 
     public static ScoreDao open(Context context) {
-        return new FileScoreDao(context);
+        return new SqliteScoreDao(context);
     }
 }
