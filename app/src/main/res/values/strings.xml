@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">飞机大战</string>
+    <string name="game_controls">拖动战机，自动射击</string>
+    <string name="game_pause">暂停</string>
+    <string name="game_paused">游戏已暂停</string>
+    <string name="game_pause_message">退出会结束当前对局。</string>
+    <string name="game_continue">继续游戏</string>
+    <string name="game_quit">退出本局</string>
+    <string name="rank_title">%1$s排行榜</string>
+    <string name="rank_column_position">名次</string>
+    <string name="rank_column_player">玩家</string>
+    <string name="rank_column_score">得分</string>
+    <string name="rank_empty">该难度暂无成绩
+完成一局并保存后，成绩会显示在这里</string>
+    <color name="launcher_background">#121E32</color>
+</resources>
