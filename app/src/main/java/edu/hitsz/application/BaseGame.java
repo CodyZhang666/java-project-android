@@ -11,6 +11,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import edu.hitsz.basic.AbstractFlyingObject;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
 import android.view.SurfaceView;
 import static edu.hitsz.application.GameField.HEIGHT;
@@ -20,9 +21,11 @@ public final class BaseGame extends SurfaceView implements SurfaceHolder.Callbac
     private final Bitmap background;
     private final GameRules game;
     private final IntConsumer onGameOver;
+    private final BiConsumer<Integer, Integer> onHudChanged;
+    private int reportedScore;
+    private int reportedHealth;
     private boolean resultReported;
     private boolean active;
-    private final Paint hud = new Paint(Paint.ANTI_ALIAS_FLAG);
     private volatile TouchTarget touchTarget;
     private int backgroundOffset;
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -31,14 +34,15 @@ public final class BaseGame extends SurfaceView implements SurfaceHolder.Callbac
     private volatile boolean running;
     private Thread worker;
 
-    public BaseGame(Context context, GameRules game, IntConsumer onGameOver) {
+    public BaseGame(Context context, GameRules game, IntConsumer onGameOver,
+                    BiConsumer<Integer, Integer> onHudChanged) {
         super(context);
         this.game = game;
         this.onGameOver = onGameOver;
         background = ImageManager.background(getResources(), game.backgroundResource);
-        hud.setColor(Color.WHITE);
-        hud.setTextSize(22);
-        hud.setShadowLayer(4, 0, 1, Color.BLACK);
+        this.onHudChanged = onHudChanged;
+        reportedScore = game.score;
+        reportedHealth = game.heroAircraft.getHp();
         getHolder().addCallback(this);
     }
 
@@ -101,6 +105,12 @@ public final class BaseGame extends SurfaceView implements SurfaceHolder.Callbac
             TouchTarget target = touchTarget;
             if (target != null && !game.isOver()) game.moveHero(target.x, target.y);
             game.tick();
+            int health = game.heroAircraft.getHp();
+            if (reportedScore != game.score || reportedHealth != health) {
+                reportedScore = game.score;
+                reportedHealth = health;
+                onHudChanged.accept(reportedScore, reportedHealth);
+            }
             if (!game.isOver()) backgroundOffset = (backgroundOffset + 1) % HEIGHT;
             Canvas canvas = getHolder().lockCanvas();
             if (canvas != null) {
@@ -142,8 +152,6 @@ public final class BaseGame extends SurfaceView implements SurfaceHolder.Callbac
         drawObjects(canvas, game.enemyAircrafts);
         drawObjects(canvas, game.supplies);
         drawObject(canvas, game.heroAircraft);
-        canvas.drawText("得分 " + game.score + "    生命 " + game.heroAircraft.getHp(), 14, 32, hud);
-        if (game.isOver()) canvas.drawText("游戏结束", WIDTH / 2f - 44, HEIGHT / 2f, hud);
         canvas.restore();
     }
 

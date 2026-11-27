@@ -10,7 +10,17 @@
     <string name="rank_column_position">名次</string>
     <string name="rank_column_player">玩家</string>
     <string name="rank_column_score">得分</string>
-    <string name="rank_empty">该难度暂无成绩
-完成一局并保存后，成绩会显示在这里</string>
+    <string name="rank_empty">该难度暂无成绩\n完成一局并保存后，成绩会显示在这里</string>
+    <string name="select_difficulty">选择难度</string>
+    <string name="difficulty_easy">简单</string>
+    <string name="difficulty_normal">中等</string>
+    <string name="difficulty_hard">困难</string>
+    <string name="local_ranking">本地排行榜</string>
+    <string name="music_and_effects">音乐与音效</string>
+    <string name="rank_filter">排行榜难度</string>
+    <string name="delete_score">删除</string>
+    <string name="back_to_menu">返回主菜单</string>
+    <string name="hud_health">生命</string>
+    <string name="player_name">玩家姓名</string>
     <color name="launcher_background">#121E32</color>
 </resources>

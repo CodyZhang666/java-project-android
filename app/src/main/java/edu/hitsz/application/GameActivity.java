@@ -8,6 +8,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.text.InputFilter;
 import android.util.Log;
 import android.widget.EditText;
@@ -55,8 +56,16 @@ public class GameActivity extends Activity {
         game.onBossChanged = present -> main.post(() -> {
             if (audio != null) audio.setBossPresent(present);
         });
-        surface = new BaseGame(this, game, score -> main.post(() -> showResult(score, "")));
         setContentView(R.layout.activity_game);
+        TextView scoreValue = findViewById(R.id.hud_score);
+        TextView healthValue = findViewById(R.id.hud_hp);
+        scoreValue.setText(String.valueOf(game.score));
+        healthValue.setText(String.valueOf(game.heroAircraft.getHp()));
+        surface = new BaseGame(this, game, score -> main.post(() -> showResult(score, "")),
+                (score, health) -> main.post(() -> {
+                    scoreValue.setText(String.valueOf(score));
+                    healthValue.setText(String.valueOf(health));
+                }));
         FrameLayout gameContainer = findViewById(R.id.game_container);
         gameContainer.addView(surface, 0, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -137,19 +146,19 @@ public class GameActivity extends Activity {
         View pauseButton = findViewById(R.id.pause_game);
         if (pauseButton != null) pauseButton.setVisibility(View.GONE);
         if (audio != null) audio.finishGame();
-        nameInput = new EditText(this);
-        nameInput.setSingleLine();
-        nameInput.setHint("玩家姓名");
+        View resultForm = getLayoutInflater().inflate(R.layout.dialog_result_input, null);
+        nameInput = resultForm.findViewById(R.id.player_name);
         nameInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
         nameInput.setText(name);
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("游戏结束")
                 .setMessage(difficulty.label + "模式  ·  得分 " + score)
-                .setView(nameInput)
+                .setView(resultForm)
                 .setPositiveButton("保存并查看排行", null)
                 .setNegativeButton("返回主菜单", (window, which) -> finish())
                 .setOnCancelListener(window -> finish())
                 .create();
+        dialog.setCanceledOnTouchOutside(false);
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             if (!saveScore(score)) return;

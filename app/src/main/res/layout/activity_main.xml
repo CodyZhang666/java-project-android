@@ -1,30 +1,48 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:gravity="center_vertical" android:padding="32dp">
-        <ImageView android:layout_width="72dp" android:layout_height="72dp"
-            android:layout_gravity="center_horizontal" android:layout_marginBottom="10dp"
-            android:src="@drawable/hero" android:scaleType="fitCenter"
-            android:importantForAccessibility="no"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp" android:text="@string/app_name" android:textColor="#EAF8FF"
-            android:gravity="center" android:textSize="36sp" android:textStyle="bold"/>
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp" android:gravity="center"
-            android:text="@string/game_controls" android:textColor="#C3D4E4" android:textSize="14sp"/>
-        <Button android:id="@+id/easy" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginBottom="8dp"
-            android:text="简单" android:textSize="17sp"/>
-        <Button android:id="@+id/normal" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginBottom="8dp"
-            android:text="中等" android:textSize="17sp"/>
-        <Button android:id="@+id/hard" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginBottom="8dp"
-            android:text="困难" android:textSize="17sp"/>
-        <Button android:id="@+id/ranking" android:layout_width="match_parent"
-            android:layout_height="52dp" android:text="本地排行榜" android:textSize="17sp"/>
-        <Switch android:id="@+id/sound" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginTop="12dp"
-            android:text="音乐与音效" android:textSize="16sp"/>
-    </LinearLayout>
-</ScrollView>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/bg2" android:scaleType="centerCrop"
+        android:importantForAccessibility="no"/>
+    <View android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/menu_scrim"/>
+    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:clipToPadding="false">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center" android:padding="24dp">
+            <ImageView android:layout_width="96dp" android:layout_height="96dp"
+                android:layout_marginBottom="12dp" android:background="@drawable/hero_backplate"
+                android:padding="17dp" android:src="@drawable/hero" android:scaleType="fitCenter"
+                android:importantForAccessibility="no"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:fontFamily="sans-serif"
+                android:text="@string/app_name" android:textAppearance="@style/ScreenTitle"
+                android:shadowColor="#B3061022" android:shadowRadius="8"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:gravity="center" android:layout_marginTop="6dp"
+                android:text="@string/game_controls" android:textColor="@color/text_secondary"
+                android:textSize="15sp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="24dp" android:orientation="vertical"
+                android:background="@drawable/ui_panel" android:padding="14dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/select_difficulty" android:textSize="14sp"
+                    android:fontFamily="sans-serif-medium" android:textColor="@color/text_secondary"/>
+                    <Button android:id="@+id/easy" style="@style/MenuPrimaryButton"
+                        android:layout_marginTop="8dp" android:text="@string/difficulty_easy"/>
+                    <Button android:id="@+id/normal" style="@style/MenuButton"
+                        android:layout_marginTop="8dp" android:text="@string/difficulty_normal"/>
+                    <Button android:id="@+id/hard" style="@style/MenuButton"
+                        android:layout_marginTop="8dp" android:text="@string/difficulty_hard"/>
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginTop="14dp" android:layout_marginBottom="4dp"
+                    android:background="@color/ui_line"/>
+                    <Button android:id="@+id/ranking" style="@style/MenuQuietButton"
+                        android:layout_marginTop="8dp" android:text="@string/local_ranking"/>
+                <Switch android:id="@+id/sound" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:minHeight="48dp"
+                    android:layout_marginTop="6dp" android:switchPadding="16dp"
+                    android:text="@string/music_and_effects" android:textSize="16sp"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>
