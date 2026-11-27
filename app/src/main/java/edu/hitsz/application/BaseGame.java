@@ -1,271 +1,206 @@
 package edu.hitsz.application;
 
-import edu.hitsz.aircraft.*;
-import edu.hitsz.bullet.BaseBullet;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.SurfaceHolder;
 import edu.hitsz.basic.AbstractFlyingObject;
-import edu.hitsz.supply.*;
-import edu.hitsz.factory.*;
-import java.util.*;
-import java.util.function.Consumer;
+import java.util.List;
+import java.util.function.IntConsumer;
+import android.view.SurfaceView;
+import static edu.hitsz.application.GameField.HEIGHT;
+import static edu.hitsz.application.GameField.WIDTH;
 
-public abstract class BaseGame {
-    protected HeroAircraft heroAircraft;
-    protected final List<AbstractAircraft> enemyAircrafts;
-    protected final List<BaseBullet> heroBullets;
-    protected final List<BaseBullet> enemyBullets;
-    protected final List<BaseSupply> supplies;
-    protected int enemyMaxNumber;
-    protected double enemySpawnCycle;
-    protected int enemySpawnCounter = 0;
-    protected double shootCycle;
-    protected int shootCounter = 0;
-    protected int score = 0;
-    protected final List<EnemyFactory> enemyFactories;
-    protected final Random random = new Random();
-    protected int bossScoreThreshold;          // 第一次召唤 Boss 所需分数
-    protected AbstractAircraft bossEnemy = null;
-    protected long elapsedMillis;
-    final int backgroundResource;
-    private boolean gameEnded;
-    static final int TICK_MS = 40;
-    Runnable onHit = () -> {};
-    Consumer<Boolean> onSupply = isBomb -> {};
-    Consumer<Boolean> onBossChanged = present -> {};
+public final class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Runnable {
+    private final Bitmap background;
+    private final GameRules game;
+    private final IntConsumer onGameOver;
+    private boolean resultReported;
+    private boolean active;
+    private final Paint hud = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private volatile TouchTarget touchTarget;
+    private int backgroundOffset;
+    private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect backgroundRect = new Rect(0, 0, WIDTH, HEIGHT);
+    private volatile Viewport viewport;
+    private volatile boolean running;
+    private Thread worker;
 
-    // 新增：用于控制 Boss 生成间隔
-    protected int lastBossScore = 0;            // 上次召唤 Boss 时的分数
-    protected int bossScoreInterval = 100;      // 每次召唤需要额外增加的分数（普通难度100，困难可覆盖为80）
-
-    protected BaseGame(int backgroundResource) {
-        this.backgroundResource = backgroundResource;
-        heroAircraft = new HeroAircraft(
-                GameField.WIDTH / 2,
-                GameField.HEIGHT - 100,
-                0, 0, 200);
-        enemyAircrafts = new LinkedList<>();
-        heroBullets = new LinkedList<>();
-        enemyBullets = new LinkedList<>();
-        supplies = new LinkedList<>();
-        enemyFactories = Arrays.asList(
-                new MobEnemyFactory(),
-                new EliteEnemyFactory(),
-                new ElitePlusEnemyFactory(),
-                new AceEnemyFactory()
-        );
-        heroAircraft.setLocation(GameField.WIDTH / 2,
-                GameField.HEIGHT - heroAircraft.getHeight());
+    public BaseGame(Context context, GameRules game, IntConsumer onGameOver) {
+        super(context);
+        this.game = game;
+        this.onGameOver = onGameOver;
+        background = ImageManager.background(getResources(), game.backgroundResource);
+        hud.setColor(Color.WHITE);
+        hud.setTextSize(22);
+        hud.setShadowLayer(4, 0, 1, Color.BLACK);
+        getHolder().addCallback(this);
     }
 
-    final void tick() {
-        if (gameEnded) return;
-        elapsedMillis += TICK_MS;
-        heroAircraft.advanceStrategy(TICK_MS);
-        for (AbstractAircraft enemy : enemyAircrafts) enemy.advanceFreeze(TICK_MS);
-
-        if (++enemySpawnCounter >= enemySpawnCycle) {
-            enemySpawnCounter = 0;
-            if (enemyAircrafts.size() < enemyMaxNumber && bossEnemy == null) spawnEnemy();
-        }
-        int threshold = lastBossScore == 0 ? bossScoreThreshold : lastBossScore + bossScoreInterval;
-        if (shouldSpawnBoss() && bossEnemy == null && score >= threshold) spawnBoss();
-        shootAction();
-        bulletsMoveAction();
-        aircraftsMoveAction();
-        for (BaseSupply supply : supplies) supply.forward();
-        crashCheckAction();
-        postProcessAction();
-        if (bossEnemy != null && bossEnemy.notValid()) {
-            bossEnemy = null;
-            onBossChanged.accept(false);
-        }
-        gameEnded = heroAircraft.getHp() <= 0;
-        increaseDifficulty();
+    @Override
+    public void surfaceCreated(SurfaceHolder holder) {
+        Rect frame = holder.getSurfaceFrame();
+        updateViewport(frame.width(), frame.height());
     }
 
-    final boolean isOver() {
-        return gameEnded;
+    @Override
+    public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+        updateViewport(width, height);
     }
 
-    final void moveHero(float x, float y) {
-        int halfWidth = heroAircraft.getWidth() / 2;
-        int halfHeight = heroAircraft.getHeight() / 2;
-        heroAircraft.setLocation(
-                Math.max(halfWidth, Math.min(GameField.WIDTH - halfWidth, x)),
-                Math.max(halfHeight, Math.min(GameField.HEIGHT - halfHeight, y)));
+    private void updateViewport(int width, int height) {
+        if (width <= 0 || height <= 0) return;
+        viewport = new Viewport(width, height);
+        startIfReady();
     }
 
-    protected void spawnEnemy() {
-        int y = random.nextInt(GameField.HEIGHT / 20);
-        EnemyFactory factory = enemyFactories.get(random.nextInt(enemyFactories.size()));
-        AbstractAircraft enemy = factory.createEnemy(GameField.WIDTH / 2, y);
-        int halfWidth = enemy.getWidth() / 2;
-        enemy.setLocation(halfWidth + random.nextInt(GameField.WIDTH - 2 * halfWidth), y);
-        enemyAircrafts.add(enemy);
+    void setActive(boolean active) {
+        this.active = active;
+        if (active) startIfReady();
+        else stopWorker();
     }
 
-    protected boolean shouldSpawnBoss() { return true; }
-    protected void increaseDifficulty() { }
-    protected void onBossSpawn(BossEnemy boss) { }
-
-    private void spawnBoss() {
-
-        lastBossScore = score;   // 记录本次召唤时的分数
-        int x = GameField.WIDTH / 2;
-        int y = 100;
-        BossEnemyFactory factory = new BossEnemyFactory();
-        bossEnemy = factory.createEnemy(x, y);
-        if (bossEnemy instanceof BossEnemy) {
-            onBossSpawn((BossEnemy) bossEnemy);
-        }
-        enemyAircrafts.add(bossEnemy);
-        onBossChanged.accept(true);
-
-
-
+    private void startIfReady() {
+        if (!active || viewport == null || worker != null) return;
+        running = true;
+        worker = new Thread(this, "aircraft-render");
+        worker.start();
     }
 
-    private void shootAction() {
-        shootCounter++;
-        if (shootCounter >= shootCycle) {
-            shootCounter = 0;
-            heroBullets.addAll(heroAircraft.shoot());
-            for (AbstractAircraft enemy : enemyAircrafts) {
-                enemyBullets.addAll(enemy.shoot());
+    @Override
+    public void surfaceDestroyed(SurfaceHolder holder) {
+        stopWorker();
+        viewport = null;
+    }
+
+    private void stopWorker() {
+        running = false;
+        if (worker == null) return;
+        worker.interrupt();
+        boolean interrupted = false;
+        while (worker.isAlive()) {
+            try {
+                worker.join();
+            } catch (InterruptedException e) {
+                interrupted = true;
             }
         }
+        worker = null;
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
-    private void bulletsMoveAction() {
-        for (BaseBullet b : heroBullets) b.forward();
-        for (BaseBullet b : enemyBullets) b.forward();
-    }
-
-    private void aircraftsMoveAction() {
-        for (AbstractAircraft e : enemyAircrafts) e.forward();
-    }
-
-    private void crashCheckAction() {
-
-        // 1. 英雄子弹 vs 敌机
-        for (BaseBullet bullet : heroBullets) {
-            if (bullet.notValid()) continue;
-            for (AbstractAircraft enemy : enemyAircrafts) {
-                if (enemy.notValid()) continue;
-                if (enemy.crash(bullet)) {
-                    onHit.run();
-                    enemy.decreaseHp(bullet.getPower());
-                    bullet.vanish();
-                    if (enemy.notValid()) {
-                        int addScore = (enemy instanceof BossEnemy) ? 100 : 10;
-                        score += addScore;
-
-
-                        if (enemy instanceof EliteEnemy) {
-                            dropSupply(enemy, 0.3, new String[]{"Blood","Fire","FirePlus","Bomb"});
-                        } else if (enemy instanceof ElitePlusEnemy) {
-                            dropSupply(enemy, 0.35, new String[]{"Blood","Fire","FirePlus","Bomb"});
-                        } else if (enemy instanceof AceEnemy) {
-                            dropSupply(enemy, 0.4, new String[]{"Blood","Fire","FirePlus","Bomb","Freeze"});
-                        } else if (enemy instanceof BossEnemy) {
-                            for (int i = 0; i < 3; i++) {
-                                dropSupply(enemy, 1.0, new String[]{"Blood","Fire","FirePlus","Bomb","Freeze"});
-                            }
-
-
-
-                        }
-                    }
+    @Override
+    public void run() {
+        while (running) {
+            long start = SystemClock.uptimeMillis();
+            TouchTarget target = touchTarget;
+            if (target != null && !game.isOver()) game.moveHero(target.x, target.y);
+            game.tick();
+            if (!game.isOver()) backgroundOffset = (backgroundOffset + 1) % HEIGHT;
+            Canvas canvas = getHolder().lockCanvas();
+            if (canvas != null) {
+                try {
+                    drawFrame(canvas);
+                } finally {
+                    getHolder().unlockCanvasAndPost(canvas);
                 }
-                if (bullet.notValid()) break;
             }
-        }
-
-        for (AbstractAircraft enemy : enemyAircrafts) {
-            if (!enemy.notValid() && enemy.crash(heroAircraft)) {
-                enemy.vanish();
-                heroAircraft.decreaseHp(heroAircraft.getHp());
+            if (game.isOver()) {
+                if (!resultReported) {
+                    resultReported = true;
+                    onGameOver.accept(game.score);
+                }
+                return;
+            }
+            try {
+                Thread.sleep(Math.max(1, GameRules.TICK_MS - (SystemClock.uptimeMillis() - start)));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 return;
             }
         }
+    }
 
-        // 2. 敌机子弹攻击英雄机
-        for (BaseBullet bullet : enemyBullets) {
-            if (bullet.notValid()) continue;
-            if (bullet.crash(heroAircraft)) {
-                onHit.run();
-                heroAircraft.decreaseHp(bullet.getPower());
-                bullet.vanish();
-                if (heroAircraft.getHp() <= 0) {
-                    return;
-                }
-            }
+    private void drawFrame(Canvas canvas) {
+        Viewport frame = viewport;
+        canvas.drawColor(Color.BLACK);
+        canvas.save();
+        canvas.translate(frame.left, frame.top);
+        canvas.scale(frame.scale, frame.scale);
+        canvas.clipRect(0, 0, WIDTH, HEIGHT);
+        backgroundRect.set(0, backgroundOffset - HEIGHT, WIDTH, backgroundOffset);
+        canvas.drawBitmap(background, null, backgroundRect, bitmapPaint);
+        backgroundRect.offset(0, HEIGHT);
+        canvas.drawBitmap(background, null, backgroundRect, bitmapPaint);
+        drawObjects(canvas, game.enemyBullets);
+        drawObjects(canvas, game.heroBullets);
+        drawObjects(canvas, game.enemyAircrafts);
+        drawObjects(canvas, game.supplies);
+        drawObject(canvas, game.heroAircraft);
+        canvas.drawText("得分 " + game.score + "    生命 " + game.heroAircraft.getHp(), 14, 32, hud);
+        if (game.isOver()) canvas.drawText("游戏结束", WIDTH / 2f - 44, HEIGHT / 2f, hud);
+        canvas.restore();
+    }
+
+    private void drawObjects(Canvas canvas, List<? extends AbstractFlyingObject> objects) {
+        for (AbstractFlyingObject object : objects) drawObject(canvas, object);
+    }
+
+    private void drawObject(Canvas canvas, AbstractFlyingObject object) {
+        Bitmap bitmap = object.getImage();
+        canvas.drawBitmap(bitmap, object.getLocationX() - bitmap.getWidth() / 2f,
+                object.getLocationY() - bitmap.getHeight() / 2f, bitmapPaint);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        Viewport frame = viewport;
+        if (frame == null) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_MOVE:
+                touchTarget = new TouchTarget((event.getX() - frame.left) / frame.scale,
+                        (event.getY() - frame.top) / frame.scale);
+                break;
+            case MotionEvent.ACTION_UP:
+                performClick();
+                break;
+            default:
+                break;
         }
+        return true;
+    }
 
-        // 3. 英雄机拾取道具
-        Iterator<BaseSupply> it = supplies.iterator();
-        while (it.hasNext()) {
-            BaseSupply supply = it.next();
-            if (!supply.notValid() && supply.crash(heroAircraft)) {
-                onSupply.accept(supply instanceof BombSupply);
-                if (supply instanceof FireSupply) {
-                    heroAircraft.setScatterStrategy();
+    @Override
+    public boolean performClick() {
+        super.performClick();
+        return true;
+    }
 
-                } else if (supply instanceof FirePlusSupply) {
-                    heroAircraft.setRingStrategy();
+    private static final class TouchTarget {
+        final float x;
+        final float y;
 
-                } else if (supply instanceof BombSupply) {
-                    applyBombToEnemies();
-                } else if (supply instanceof FreezeSupply) {
-                    applyFreezeToEnemies();
-                } else {
-                    supply.effect(heroAircraft);
-                }
-                supply.vanish();
-                it.remove();
-            }
+        TouchTarget(float x, float y) {
+            this.x = x;
+            this.y = y;
         }
     }
 
-    private void applyBombToEnemies() {
-        int bombScore = 0;
-        List<AbstractAircraft> toRemove = new ArrayList<>();
-        for (AbstractAircraft enemy : enemyAircrafts) {
-            if (!(enemy instanceof BossEnemy)) {
-                enemy.onBomb();
-                if (enemy.notValid()) {
-                    bombScore += 10;
-                    toRemove.add(enemy);
-                }
-            } else {
-                enemy.onBomb();
-            }
+    private static final class Viewport {
+        final float scale;
+        final float left;
+        final float top;
+
+        Viewport(int width, int height) {
+            scale = Math.min((float) width / WIDTH, (float) height / HEIGHT);
+            left = (width - WIDTH * scale) / 2;
+            top = (height - HEIGHT * scale) / 2;
         }
-        enemyAircrafts.removeAll(toRemove);
-        score += bombScore;
-        enemyBullets.clear();
-
-    }
-
-    private void applyFreezeToEnemies() {
-        for (AbstractAircraft enemy : enemyAircrafts) {
-            enemy.onFreeze();
-        }
-
-    }
-
-    private void dropSupply(AbstractAircraft enemy, double rate, String[] types) {
-        if (random.nextDouble() < rate) {
-            String type = types[random.nextInt(types.length)];
-            BaseSupply supply = BaseSupplyFactory.createSupply(type,
-                    enemy.getLocationX(), enemy.getLocationY(), 0, 5);
-            supplies.add(supply);
-        }
-    }
-
-    private void postProcessAction() {
-        enemyBullets.removeIf(AbstractFlyingObject::notValid);
-        heroBullets.removeIf(AbstractFlyingObject::notValid);
-        enemyAircrafts.removeIf(AbstractFlyingObject::notValid);
-        supplies.removeIf(AbstractFlyingObject::notValid);
     }
 }

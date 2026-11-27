@@ -16,7 +16,7 @@ enum Difficulty {
         return EASY;
     }
 
-    BaseGame createGame() {
+    GameRules createGame() {
         switch (this) {
             case NORMAL: return new NormalGame();
             case HARD: return new HardGame();

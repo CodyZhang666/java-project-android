@@ -2,7 +2,7 @@ package edu.hitsz.application;
 
 import edu.hitsz.aircraftwar.R;
 
-public class NormalGame extends BaseGame {
+public class NormalGame extends GameRules {
     private long lastDifficultyTime = elapsedMillis;
 
     public NormalGame() {

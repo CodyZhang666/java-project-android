@@ -20,7 +20,7 @@ public class GameActivity extends Activity {
     static final String DIFFICULTY = "difficulty";
     static final String SOUND = "sound";
     private final Handler main = new Handler(Looper.getMainLooper());
-    private GameSurface surface;
+    private BaseGame surface;
     private GameAudio audio;
     private Difficulty difficulty;
     private String roundId;
@@ -40,7 +40,7 @@ public class GameActivity extends Activity {
         ImageManager.load(getResources());
         if (getIntent().getBooleanExtra(SOUND, true)) audio = new GameAudio(this, main);
 
-        BaseGame game = difficulty.createGame();
+        GameRules game = difficulty.createGame();
         game.onHit = () -> main.post(() -> {
             if (audio != null) audio.playHit();
         });
@@ -50,7 +50,7 @@ public class GameActivity extends Activity {
         game.onBossChanged = present -> main.post(() -> {
             if (audio != null) audio.setBossPresent(present);
         });
-        surface = new GameSurface(this, game, score -> main.post(() -> showResult(score, "")));
+        surface = new BaseGame(this, game, score -> main.post(() -> showResult(score, "")));
         setContentView(surface);
     }
 
