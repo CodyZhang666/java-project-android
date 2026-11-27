@@ -8,6 +8,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setContentView(R.layout.activity_main);
+        ImageManager.load(getResources());
+        setContentView(new GameSurface(this,
+                ImageManager.background(getResources(), R.drawable.bg2)));
     }
 }
