@@ -4,7 +4,7 @@ import edu.hitsz.aircraftwar.R;
 
 import edu.hitsz.aircraft.BossEnemy;
 
-public class HardGame extends BaseGame {
+public class HardGame extends GameRules {
     private long lastDifficultyTime = elapsedMillis;
 
     public HardGame() {

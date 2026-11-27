@@ -2,7 +2,7 @@ package edu.hitsz.application;
 
 import edu.hitsz.aircraftwar.R;
 
-public class EasyGame extends BaseGame {
+public class EasyGame extends GameRules {
     public EasyGame() {
         super(R.drawable.bg2);
         enemyMaxNumber = 4;
