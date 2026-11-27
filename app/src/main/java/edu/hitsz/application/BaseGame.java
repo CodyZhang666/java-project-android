@@ -6,7 +6,8 @@ import edu.hitsz.basic.AbstractFlyingObject;
 import edu.hitsz.supply.*;
 import edu.hitsz.factory.*;
 import java.util.*;
-import java.util.List;
+import java.util.function.Consumer;
+
 public abstract class BaseGame {
     protected HeroAircraft heroAircraft;
     protected final List<AbstractAircraft> enemyAircrafts;
@@ -27,6 +28,9 @@ public abstract class BaseGame {
     final int backgroundResource;
     private boolean gameEnded;
     static final int TICK_MS = 40;
+    Runnable onHit = () -> {};
+    Consumer<Boolean> onSupply = isBomb -> {};
+    Consumer<Boolean> onBossChanged = present -> {};
 
     // 新增：用于控制 Boss 生成间隔
     protected int lastBossScore = 0;            // 上次召唤 Boss 时的分数
@@ -70,7 +74,10 @@ public abstract class BaseGame {
         for (BaseSupply supply : supplies) supply.forward();
         crashCheckAction();
         postProcessAction();
-        if (bossEnemy != null && bossEnemy.notValid()) bossEnemy = null;
+        if (bossEnemy != null && bossEnemy.notValid()) {
+            bossEnemy = null;
+            onBossChanged.accept(false);
+        }
         gameEnded = heroAircraft.getHp() <= 0;
         increaseDifficulty();
     }
@@ -111,6 +118,7 @@ public abstract class BaseGame {
             onBossSpawn((BossEnemy) bossEnemy);
         }
         enemyAircrafts.add(bossEnemy);
+        onBossChanged.accept(true);
 
 
 
@@ -144,6 +152,7 @@ public abstract class BaseGame {
             for (AbstractAircraft enemy : enemyAircrafts) {
                 if (enemy.notValid()) continue;
                 if (enemy.crash(bullet)) {
+                    onHit.run();
                     enemy.decreaseHp(bullet.getPower());
                     bullet.vanish();
                     if (enemy.notValid()) {
@@ -183,6 +192,7 @@ public abstract class BaseGame {
         for (BaseBullet bullet : enemyBullets) {
             if (bullet.notValid()) continue;
             if (bullet.crash(heroAircraft)) {
+                onHit.run();
                 heroAircraft.decreaseHp(bullet.getPower());
                 bullet.vanish();
                 if (heroAircraft.getHp() <= 0) {
@@ -196,6 +206,7 @@ public abstract class BaseGame {
         while (it.hasNext()) {
             BaseSupply supply = it.next();
             if (!supply.notValid() && supply.crash(heroAircraft)) {
+                onSupply.accept(supply instanceof BombSupply);
                 if (supply instanceof FireSupply) {
                     heroAircraft.setScatterStrategy();
 
