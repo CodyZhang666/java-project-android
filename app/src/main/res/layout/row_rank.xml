@@ -1,12 +1,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="56dp">
-    <TextView android:id="@+id/position" android:layout_width="44dp" android:layout_height="wrap_content"
-         android:gravity="center" android:textSize="16sp" />
-    <TextView android:id="@+id/player" android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="1" android:gravity="center" android:textSize="16sp" android:maxLines="1" android:ellipsize="end"/>
-    <TextView android:id="@+id/score" android:layout_width="68dp" android:layout_height="wrap_content"
-         android:gravity="center" android:textSize="16sp" />
-    <Button android:id="@+id/delete" android:layout_width="72dp" android:layout_height="48dp"
-        android:text="删除" android:focusable="false"/>
+    android:orientation="horizontal" android:gravity="center_vertical" android:minHeight="58dp">
+    <TextView android:id="@+id/position" style="@style/RankValue" android:layout_width="@dimen/rank_position_width"/>
+    <TextView android:id="@+id/player" style="@style/RankValue"
+        android:layout_width="0dp" android:layout_weight="1"
+        android:gravity="start|center_vertical" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/score" style="@style/RankValue" android:layout_width="@dimen/rank_score_width"
+        android:fontFamily="sans-serif-medium"/>
+    <Button android:id="@+id/delete" style="@style/CompactButton"
+        android:layout_width="@dimen/rank_action_width" android:text="@string/delete_score"
+        android:textColor="@color/delete_text" android:background="@drawable/delete_button"/>
 </LinearLayout>

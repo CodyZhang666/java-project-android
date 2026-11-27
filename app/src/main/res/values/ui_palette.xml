@@ -1,0 +1,15 @@
+<resources>
+    <color name="ui_background">#0A1423</color>
+    <color name="dialog_background">#142337</color>
+    <color name="text_primary">#F2F8FF</color>
+    <color name="text_secondary">#B6C9DB</color>
+    <color name="accent">#87EBD9</color>
+    <color name="on_accent">#092B32</color>
+    <color name="ui_line">#33516B</color>
+    <color name="rank_first_background">#233A4D</color>
+    <color name="rank_first_text">#FFE2A0</color>
+    <color name="delete_text">#FFB8C6</color>
+    <dimen name="rank_position_width">50dp</dimen>
+    <dimen name="rank_score_width">62dp</dimen>
+    <dimen name="rank_action_width">64dp</dimen>
+</resources>

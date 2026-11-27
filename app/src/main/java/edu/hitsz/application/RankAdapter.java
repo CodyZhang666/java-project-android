@@ -44,8 +44,8 @@ final class RankAdapter extends BaseAdapter {
         row.delete.setContentDescription("删除第 " + (position + 1) + " 名 " + score.name + " 的成绩");
         row.delete.setOnClickListener(view -> delete.accept(score));
         boolean first = position == 0;
-        convertView.setBackgroundColor(first ? 0xFF2E3D50 : Color.TRANSPARENT);
-        row.position.setTextColor(first ? 0xFFFFD275 : Color.WHITE);
+        convertView.setBackgroundColor(first ? parent.getContext().getColor(R.color.rank_first_background) : Color.TRANSPARENT);
+        row.position.setTextColor(parent.getContext().getColor(first ? R.color.rank_first_text : R.color.text_primary));
         return convertView;
     }
 
