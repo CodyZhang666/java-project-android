@@ -11,6 +11,7 @@ import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import edu.hitsz.basic.AbstractFlyingObject;
 import java.util.List;
+import java.util.function.IntConsumer;
 import android.view.SurfaceView;
 import static edu.hitsz.application.GameField.HEIGHT;
 import static edu.hitsz.application.GameField.WIDTH;
@@ -18,6 +19,9 @@ import static edu.hitsz.application.GameField.WIDTH;
 public final class GameSurface extends SurfaceView implements SurfaceHolder.Callback, Runnable {
     private final Bitmap background;
     private final BaseGame game;
+    private final IntConsumer onGameOver;
+    private boolean resultReported;
+    private boolean active;
     private final Paint hud = new Paint(Paint.ANTI_ALIAS_FLAG);
     private volatile TouchTarget touchTarget;
     private int backgroundOffset;
@@ -27,9 +31,10 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
     private volatile boolean running;
     private Thread worker;
 
-    public GameSurface(Context context, BaseGame game) {
+    public GameSurface(Context context, BaseGame game, IntConsumer onGameOver) {
         super(context);
         this.game = game;
+        this.onGameOver = onGameOver;
         background = ImageManager.background(getResources(), game.backgroundResource);
         hud.setColor(Color.WHITE);
         hud.setTextSize(22);
@@ -44,7 +49,17 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         if (width <= 0 || height <= 0) return;
         viewport = new Viewport(width, height);
-        if (worker != null) return;
+        startIfReady();
+    }
+
+    void setActive(boolean active) {
+        this.active = active;
+        if (active) startIfReady();
+        else stopWorker();
+    }
+
+    private void startIfReady() {
+        if (!active || viewport == null || worker != null) return;
         running = true;
         worker = new Thread(this, "aircraft-render");
         worker.start();
@@ -52,6 +67,11 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        stopWorker();
+        viewport = null;
+    }
+
+    private void stopWorker() {
         running = false;
         if (worker == null) return;
         worker.interrupt();
@@ -83,7 +103,13 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                     getHolder().unlockCanvasAndPost(canvas);
                 }
             }
-            if (game.isOver()) return;
+            if (game.isOver()) {
+                if (!resultReported) {
+                    resultReported = true;
+                    onGameOver.accept(game.score);
+                }
+                return;
+            }
             try {
                 Thread.sleep(Math.max(1, BaseGame.TICK_MS - (SystemClock.uptimeMillis() - start)));
             } catch (InterruptedException e) {

@@ -1,13 +1,31 @@
 package edu.hitsz.application;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.widget.Switch;
+import edu.hitsz.aircraftwar.R;
 
 public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        ImageManager.load(getResources());
-        setContentView(new GameSurface(this, new EasyGame()));
+        setContentView(R.layout.activity_main);
+        SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
+        Switch sound = findViewById(R.id.sound);
+        sound.setChecked(settings.getBoolean("sound", true));
+        sound.setOnCheckedChangeListener((button, enabled) ->
+                settings.edit().putBoolean("sound", enabled).apply());
+        findViewById(R.id.easy).setOnClickListener(v -> startGame(Difficulty.EASY, sound.isChecked()));
+        findViewById(R.id.normal).setOnClickListener(v -> startGame(Difficulty.NORMAL, sound.isChecked()));
+        findViewById(R.id.hard).setOnClickListener(v -> startGame(Difficulty.HARD, sound.isChecked()));
+    }
+
+    private void startGame(Difficulty difficulty, boolean sound) {
+        Intent intent = new Intent(this, GameActivity.class);
+        intent.putExtra(GameActivity.DIFFICULTY, difficulty.name());
+        intent.putExtra(GameActivity.SOUND, sound);
+        startActivity(intent);
     }
 }
