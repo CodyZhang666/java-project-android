@@ -19,6 +19,8 @@ public class MainActivity extends Activity {
                 settings.edit().putBoolean("sound", enabled).apply());
         findViewById(R.id.easy).setOnClickListener(v -> startGame(Difficulty.EASY, sound.isChecked()));
         findViewById(R.id.normal).setOnClickListener(v -> startGame(Difficulty.NORMAL, sound.isChecked()));
+        findViewById(R.id.ranking).setOnClickListener(v ->
+                startActivity(new Intent(this, RankActivity.class)));
         findViewById(R.id.hard).setOnClickListener(v -> startGame(Difficulty.HARD, sound.isChecked()));
     }
 
