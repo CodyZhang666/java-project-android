@@ -19,6 +19,15 @@
     <string name="music_and_effects">音乐与音效</string>
     <string name="rank_filter">排行榜难度</string>
     <string name="delete_score">删除</string>
+    <string name="battle_mode">联机对战</string>
+    <string name="battle_title">联机对战</string>
+    <string name="battle_server_hint">服务器地址（模拟器填 10.0.2.2）</string>
+    <string name="battle_port_hint">端口</string>
+    <string name="battle_choose_difficulty">选择联机难度</string>
+    <string name="battle_start_easy">简单联机</string>
+    <string name="battle_start_normal">中等联机</string>
+    <string name="battle_start_hard">困难联机</string>
+    <string name="battle_rival_score">对手得分</string>
     <string name="back_to_menu">返回主菜单</string>
     <string name="hud_health">生命</string>
     <string name="player_name">玩家姓名</string>

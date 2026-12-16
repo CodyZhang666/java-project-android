@@ -14,9 +14,19 @@
             <TextView style="@style/HudLabel" android:text="@string/hud_health"/>
             <TextView android:id="@+id/hud_hp" style="@style/HudValue" android:textColor="@color/accent"/>
         </LinearLayout>
+        <LinearLayout android:id="@+id/battle_rival_column" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp"
+            android:visibility="gone">
+            <TextView style="@style/HudLabel" android:text="@string/battle_rival_score"/>
+            <TextView android:id="@+id/hud_rival_score" style="@style/HudValue" android:text="0"/>
+        </LinearLayout>
         <Button android:id="@+id/pause_game" style="@style/CompactButton"
             android:minWidth="64dp" android:text="@string/game_pause"/>
     </LinearLayout>
+    <TextView android:id="@+id/battle_status" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:visibility="gone"
+        android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="6dp"
+        android:textColor="@color/text_secondary" android:textSize="13sp"/>
     <FrameLayout android:id="@+id/game_container" android:layout_width="match_parent"
         android:layout_height="0dp" android:layout_weight="1"/>
 </LinearLayout>

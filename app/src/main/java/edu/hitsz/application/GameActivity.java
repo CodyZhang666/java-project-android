@@ -23,6 +23,9 @@ import edu.hitsz.aircraftwar.R;
 public class GameActivity extends Activity {
     static final String DIFFICULTY = "difficulty";
     static final String SOUND = "sound";
+    static final String BATTLE_MODE = "battleMode";
+    static final String BATTLE_HOST = "battleHost";
+    static final String BATTLE_PORT = "battlePort";
     private final Handler main = new Handler(Looper.getMainLooper());
     private BaseGame surface;
     private GameAudio audio;
@@ -32,11 +35,20 @@ public class GameActivity extends Activity {
     private Integer finalScore;
     private boolean resumed;
     private AlertDialog pauseDialog;
+    private boolean battleMode;
+    private boolean battleStarted;
+    private boolean localBattleDead;
+    private int lastSentScore = Integer.MIN_VALUE;
+    private BattleClient battleClient;
+    private TextView rivalScoreValue;
+    private TextView battleStatus;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         difficulty = Difficulty.from(getIntent().getStringExtra(DIFFICULTY));
+        battleMode = getIntent().getBooleanExtra(BATTLE_MODE, false);
+        battleStarted = !battleMode;
         roundId = state == null ? UUID.randomUUID().toString() : state.getString("roundId");
         if (state != null && state.containsKey("finalScore")) {
             finishedAt = state.getLong("finishedAt");
@@ -59,17 +71,32 @@ public class GameActivity extends Activity {
         setContentView(R.layout.activity_game);
         TextView scoreValue = findViewById(R.id.hud_score);
         TextView healthValue = findViewById(R.id.hud_hp);
+        rivalScoreValue = findViewById(R.id.hud_rival_score);
+        battleStatus = findViewById(R.id.battle_status);
+        if (battleMode) {
+            findViewById(R.id.battle_rival_column).setVisibility(View.VISIBLE);
+            battleStatus.setVisibility(View.VISIBLE);
+            battleStatus.setText("正在连接服务器…");
+        }
         scoreValue.setText(String.valueOf(game.score));
         healthValue.setText(String.valueOf(game.heroAircraft.getHp()));
-        surface = new BaseGame(this, game, score -> main.post(() -> showResult(score, "")),
+        surface = new BaseGame(this, game, score -> main.post(() -> {
+            if (battleMode) onLocalBattleDead(score);
+            else showResult(score, "");
+        }),
                 (score, health) -> main.post(() -> {
                     scoreValue.setText(String.valueOf(score));
                     healthValue.setText(String.valueOf(health));
+                    if (battleMode && battleStarted && score != lastSentScore) {
+                        lastSentScore = score;
+                        battleClient.sendScore(score);
+                    }
                 }));
         FrameLayout gameContainer = findViewById(R.id.game_container);
         gameContainer.addView(surface, 0, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         findViewById(R.id.pause_game).setOnClickListener(view -> showPause());
+        if (battleMode) connectBattle();
     }
 
     @Override
@@ -89,7 +116,8 @@ public class GameActivity extends Activity {
     private void updatePlayback() {
         boolean active = resumed && pauseDialog == null && !isFinishing();
         if (audio != null) audio.setActive(active);
-        if (surface != null) surface.setActive(active && finalScore == null);
+        boolean battleCanPlay = !battleMode || (battleStarted && !localBattleDead);
+        if (surface != null) surface.setActive(active && finalScore == null && battleCanPlay);
     }
 
     private void showPause() {
@@ -117,6 +145,7 @@ public class GameActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (battleClient != null) battleClient.close();
         main.removeCallbacksAndMessages(null);
         if (audio != null) {
             audio.release();
@@ -137,6 +166,103 @@ public class GameActivity extends Activity {
     }
 
     private EditText nameInput;
+
+    private void connectBattle() {
+        String host = getIntent().getStringExtra(BATTLE_HOST);
+        int port = getIntent().getIntExtra(BATTLE_PORT, 8888);
+        battleClient = new BattleClient(host, port, new BattleClient.Listener() {
+            @Override public void onConnected() {
+                main.post(() -> battleStatus.setText("已连接，等待另一位玩家…"));
+            }
+
+            @Override public void onStart() {
+                main.post(() -> {
+                    if (isFinishing()) return;
+                    battleStarted = true;
+                    lastSentScore = 0;
+                    rivalScoreValue.setText("0");
+                    battleStatus.setText("对战开始：双方分数将实时同步");
+                    battleClient.sendScore(0);
+                    updatePlayback();
+                });
+            }
+
+            @Override public void onRivalScore(int score) {
+                main.post(() -> rivalScoreValue.setText(String.valueOf(score)));
+            }
+
+            @Override public void onRivalDead() {
+                main.post(() -> battleStatus.setText("对手已结束，继续争取更高分！"));
+            }
+
+            @Override public void onResult(int myScore, int rivalScore, String outcome) {
+                main.post(() -> showBattleResult(myScore, rivalScore, outcome));
+            }
+
+            @Override public void onError(String message) {
+                main.post(() -> {
+                    if (isFinishing()) return;
+                    battleStatus.setText(message);
+                    Toast.makeText(GameActivity.this, message, Toast.LENGTH_LONG).show();
+                    if (!battleStarted) finish();
+                });
+            }
+
+            @Override public void onDisconnected() {
+                main.post(() -> {
+                    if (!isFinishing() && finalScore == null) {
+                        battleStatus.setText("服务器已断开");
+                    }
+                });
+            }
+        });
+        battleClient.connect();
+    }
+
+    private void onLocalBattleDead(int score) {
+        if (localBattleDead) return;
+        localBattleDead = true;
+        View pauseButton = findViewById(R.id.pause_game);
+        if (pauseButton != null) pauseButton.setVisibility(View.GONE);
+        if (audio != null) audio.finishGame();
+        battleStatus.setText("你已结束，等待对手结束后同步结算…");
+        battleClient.sendDead(score);
+        updatePlayback();
+    }
+
+    private void showBattleResult(int score, int rivalScore, String outcome) {
+        if (isFinishing() || isDestroyed() || finalScore != null) return;
+        finalScore = score;
+        finishedAt = System.currentTimeMillis();
+        if (pauseDialog != null) pauseDialog.dismiss();
+        View pauseButton = findViewById(R.id.pause_game);
+        if (pauseButton != null) pauseButton.setVisibility(View.GONE);
+        if (audio != null) audio.finishGame();
+        String result = "WIN".equals(outcome) ? "胜利" : "LOSE".equals(outcome) ? "失败" : "平局";
+        battleStatus.setText("对局结束：" + result);
+        View resultForm = getLayoutInflater().inflate(R.layout.dialog_result_input, null);
+        nameInput = resultForm.findViewById(R.id.player_name);
+        nameInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("联机对局结束：" + result)
+                .setMessage("我的得分 " + score + "  ·  对手得分 " + rivalScore)
+                .setView(resultForm)
+                .setPositiveButton("保存并查看排行", null)
+                .setNegativeButton("返回主菜单", (window, which) -> finish())
+                .setOnCancelListener(window -> finish())
+                .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (!saveScore(score)) return;
+            dialog.dismiss();
+            Intent intent = new Intent(this, RankActivity.class);
+            intent.putExtra(DIFFICULTY, difficulty.name());
+            startActivity(intent);
+            finish();
+        });
+        if (battleClient != null) battleClient.close();
+    }
 
     private void showResult(int score, String name) {
         if (isFinishing() || isDestroyed()) return;

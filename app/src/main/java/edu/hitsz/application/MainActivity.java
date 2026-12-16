@@ -22,6 +22,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.ranking).setOnClickListener(v ->
                 startActivity(new Intent(this, RankActivity.class)));
         findViewById(R.id.hard).setOnClickListener(v -> startGame(Difficulty.HARD, sound.isChecked()));
+        findViewById(R.id.battle).setOnClickListener(v ->
+                startActivity(new Intent(this, BattleSetupActivity.class)));
     }
 
     private void startGame(Difficulty difficulty, boolean sound) {
