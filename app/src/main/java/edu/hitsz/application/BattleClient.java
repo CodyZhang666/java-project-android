@@ -11,6 +11,8 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Maintains one TCP connection for a two-player battle. All listener calls occur off the UI thread. */
 final class BattleClient {
@@ -27,9 +29,10 @@ final class BattleClient {
     private final String host;
     private final int port;
     private final Listener listener;
+    private final ExecutorService outgoing = Executors.newSingleThreadExecutor();
     private volatile boolean closed;
     private Socket socket;
-    private PrintWriter writer;
+    private volatile PrintWriter writer;
 
     BattleClient(String host, int port, Listener listener) {
         this.host = host;
@@ -40,12 +43,23 @@ final class BattleClient {
     void connect() {
         new Thread(() -> {
             try {
-                socket = new Socket();
-                socket.connect(new InetSocketAddress(host, port), 5000);
-                writer = new PrintWriter(new BufferedWriter(new OutputStreamWriter(
-                        socket.getOutputStream(), "UTF-8")), true);
+                Socket connection = new Socket();
+                synchronized (this) {
+                    if (closed) {
+                        connection.close();
+                        return;
+                    }
+                    socket = connection;
+                }
+                connection.connect(new InetSocketAddress(host, port), 5000);
+                PrintWriter output = new PrintWriter(new BufferedWriter(new OutputStreamWriter(
+                        connection.getOutputStream(), "UTF-8")), true);
                 BufferedReader reader = new BufferedReader(new InputStreamReader(
-                        socket.getInputStream(), "UTF-8"));
+                        connection.getInputStream(), "UTF-8"));
+                synchronized (this) {
+                    if (closed) return;
+                    writer = output;
+                }
                 listener.onConnected();
                 String line;
                 while (!closed && (line = reader.readLine()) != null) handle(line);
@@ -67,12 +81,18 @@ final class BattleClient {
     }
 
     private synchronized void send(String type, int score) {
-        if (closed || writer == null) return;
+        if (closed || outgoing.isShutdown()) return;
+        outgoing.execute(() -> writeMessage(type, score));
+    }
+
+    private void writeMessage(String type, int score) {
+        PrintWriter output = writer;
+        if (closed || output == null) return;
         JSONObject message = new JSONObject();
         try {
             message.put("type", type);
             message.put("score", score);
-            writer.println(message.toString());
+            output.println(message.toString());
         } catch (JSONException ignored) {
             // The fixed message fields are always valid; keep networking failure isolated.
         }
@@ -101,6 +121,7 @@ final class BattleClient {
     }
 
     private synchronized void closeSocket() {
+        outgoing.shutdownNow();
         writer = null;
         if (socket != null) {
             try {
