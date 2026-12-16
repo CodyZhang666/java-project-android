@@ -33,6 +33,8 @@ public class GameActivity extends Activity {
     private String roundId;
     private long finishedAt;
     private Integer finalScore;
+    private MatchHistory.Result matchResult = MatchHistory.Result.SOLO;
+    private int finalRivalScore;
     private boolean resumed;
     private AlertDialog pauseDialog;
     private boolean battleMode;
@@ -52,6 +54,8 @@ public class GameActivity extends Activity {
         roundId = state == null ? UUID.randomUUID().toString() : state.getString("roundId");
         if (state != null && state.containsKey("finalScore")) {
             finishedAt = state.getLong("finishedAt");
+            matchResult = MatchHistory.Result.valueOf(state.getString("matchResult", "SOLO"));
+            finalRivalScore = state.getInt("finalRivalScore");
             showResult(state.getInt("finalScore"), state.getString("playerName", ""));
             return;
         }
@@ -160,6 +164,8 @@ public class GameActivity extends Activity {
         if (finalScore != null) {
             state.putInt("finalScore", finalScore);
             state.putLong("finishedAt", finishedAt);
+            state.putString("matchResult", matchResult.name());
+            state.putInt("finalRivalScore", finalRivalScore);
             state.putString("playerName", nameInput.getText().toString());
         }
         super.onSaveInstanceState(state);
@@ -232,44 +238,39 @@ public class GameActivity extends Activity {
 
     private void showBattleResult(int score, int rivalScore, String outcome) {
         if (isFinishing() || isDestroyed() || finalScore != null) return;
-        finalScore = score;
-        finishedAt = System.currentTimeMillis();
-        if (pauseDialog != null) pauseDialog.dismiss();
-        View pauseButton = findViewById(R.id.pause_game);
-        if (pauseButton != null) pauseButton.setVisibility(View.GONE);
-        if (audio != null) audio.finishGame();
-        String result = "WIN".equals(outcome) ? "胜利" : "LOSE".equals(outcome) ? "失败" : "平局";
-        battleStatus.setText("对局结束：" + result);
-        View resultForm = getLayoutInflater().inflate(R.layout.dialog_result_input, null);
-        nameInput = resultForm.findViewById(R.id.player_name);
-        nameInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("联机对局结束：" + result)
-                .setMessage("我的得分 " + score + "  ·  对手得分 " + rivalScore)
-                .setView(resultForm)
-                .setPositiveButton("保存并查看排行", null)
-                .setNeutralButton("上传云榜", null)
-                .setNegativeButton("返回主菜单", (window, which) -> finish())
-                .setOnCancelListener(window -> finish())
-                .create();
-        dialog.setCanceledOnTouchOutside(false);
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> uploadScore(dialog, score));
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            if (!saveScore(score)) return;
-            dialog.dismiss();
-            Intent intent = new Intent(this, RankActivity.class);
-            intent.putExtra(DIFFICULTY, difficulty.name());
-            startActivity(intent);
-            finish();
-        });
+        matchResult = switch (outcome) {
+            case "WIN" -> MatchHistory.Result.WIN;
+            case "LOSE" -> MatchHistory.Result.LOSS;
+            default -> MatchHistory.Result.DRAW;
+        };
+        finalRivalScore = rivalScore;
+        battleStatus.setText("对局结束：" + battleResultLabel());
+        showResult(score, "");
         if (battleClient != null) battleClient.close();
+    }
+
+    private String battleResultLabel() {
+        return switch (matchResult) {
+            case WIN -> "胜利";
+            case LOSS -> "失败";
+            default -> "平局";
+        };
     }
 
     private void showResult(int score, String name) {
         if (isFinishing() || isDestroyed()) return;
         finalScore = score;
         if (finishedAt == 0) finishedAt = System.currentTimeMillis();
+        MatchHistory.Entry entry = new MatchHistory.Entry(roundId, difficulty, matchResult, score, finishedAt);
+        var context = getApplicationContext();
+        MatchHistory.IO.execute(() -> {
+            try (MatchHistory history = new MatchHistory(context)) {
+                history.add(entry);
+            } catch (android.database.SQLException e) {
+                Log.e("GameActivity", "Cannot save match history", e);
+                runOnUiThread(() -> Toast.makeText(context, R.string.history_save_failed, Toast.LENGTH_SHORT).show());
+            }
+        });
         if (pauseDialog != null) pauseDialog.dismiss();
         View pauseButton = findViewById(R.id.pause_game);
         if (pauseButton != null) pauseButton.setVisibility(View.GONE);
@@ -278,9 +279,13 @@ public class GameActivity extends Activity {
         nameInput = resultForm.findViewById(R.id.player_name);
         nameInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
         nameInput.setText(name);
+        boolean completedBattle = matchResult != MatchHistory.Result.SOLO;
+        String title = completedBattle ? "联机对局结束：" + battleResultLabel() : "游戏结束";
+        String message = completedBattle ? "我的得分 " + score + "  ·  对手得分 " + finalRivalScore
+                : difficulty.label + "模式  ·  得分 " + score;
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("游戏结束")
-                .setMessage(difficulty.label + "模式  ·  得分 " + score)
+                .setTitle(title)
+                .setMessage(message)
                 .setView(resultForm)
                 .setPositiveButton("保存并查看排行", null)
                 .setNeutralButton("上传云榜", null)

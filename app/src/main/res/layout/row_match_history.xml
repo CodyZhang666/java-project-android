@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:layout_marginBottom="6dp"
+    android:background="@drawable/ui_panel" android:padding="12dp">
+    <TextView android:id="@+id/history_row_score" style="@style/HudValue" android:textSize="16sp"/>
+    <TextView android:id="@+id/history_row_time" style="@style/HudLabel" android:layout_marginTop="4dp"
+        android:textSize="14sp"/>
+</LinearLayout>

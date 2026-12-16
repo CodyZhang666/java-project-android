@@ -32,4 +32,20 @@
     <string name="hud_health">生命</string>
     <string name="player_name">玩家姓名</string>
     <color name="launcher_background">#121E32</color>
+    <string name="match_history">我的战绩</string>
+    <string name="history_best">各难度最高分</string>
+    <string name="history_best_score">%1$s  %2$s</string>
+    <string name="history_points">%1$d 分</string>
+    <string name="history_unplayed">暂无成绩</string>
+    <string name="history_battle_record">联机战绩  %1$d 胜 / %2$d 负 / %3$d 平</string>
+    <string name="history_recent">最近 10 局</string>
+    <string name="history_empty">暂无战绩，完成一局后会自动记录。</string>
+    <string name="history_loading">正在读取战绩…</string>
+    <string name="history_read_failed">读取战绩失败</string>
+    <string name="history_save_failed">本局战绩记录失败</string>
+    <string name="history_single">单机</string>
+    <string name="history_win">联机 · 胜利</string>
+    <string name="history_loss">联机 · 失败</string>
+    <string name="history_draw">联机 · 平局</string>
+    <string name="history_row">%1$s · %2$s    %3$d 分</string>
 </resources>

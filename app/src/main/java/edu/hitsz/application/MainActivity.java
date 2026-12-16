@@ -23,6 +23,8 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(this, RankActivity.class)));
         findViewById(R.id.cloud_ranking).setOnClickListener(v ->
                 startActivity(new Intent(this, RankActivity.class).putExtra(RankActivity.CLOUD, true)));
+        findViewById(R.id.match_history).setOnClickListener(v ->
+                startActivity(new Intent(this, MatchHistoryActivity.class)));
         findViewById(R.id.hard).setOnClickListener(v -> startGame(Difficulty.HARD, sound.isChecked()));
         findViewById(R.id.battle).setOnClickListener(v ->
                 startActivity(new Intent(this, BattleSetupActivity.class)));
