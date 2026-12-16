@@ -40,6 +40,8 @@
                     android:background="@color/ui_line"/>
                     <Button android:id="@+id/ranking" style="@style/MenuQuietButton"
                         android:layout_marginTop="8dp" android:text="@string/local_ranking"/>
+                    <Button android:id="@+id/cloud_ranking" style="@style/MenuQuietButton"
+                        android:layout_marginTop="8dp" android:text="云排行榜"/>
                 <Switch android:id="@+id/sound" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:minHeight="48dp"
                     android:layout_marginTop="6dp" android:switchPadding="16dp"

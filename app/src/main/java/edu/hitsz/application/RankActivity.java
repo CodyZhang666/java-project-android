@@ -8,6 +8,8 @@ import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
+import android.widget.EditText;
+import android.text.InputType;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,7 +21,11 @@ import java.io.IOException;
 import java.util.Collections;
 
 public class RankActivity extends Activity {
+    static final String CLOUD = "cloudRanking";
+
     private ScoreDao dao;
+    private boolean cloud;
+    private int refreshVersion;
     private RankAdapter adapter;
     private TextView emptyView;
     private Difficulty selected;
@@ -28,9 +34,15 @@ public class RankActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_rank);
-        dao = ScoreStorage.open(this);
+        cloud = getIntent().getBooleanExtra(CLOUD, false);
+        if (!cloud) dao = ScoreStorage.open(this);
         selected = Difficulty.from(getIntent().getStringExtra(GameActivity.DIFFICULTY));
-        adapter = new RankAdapter(this::confirmDelete);
+        adapter = new RankAdapter(cloud ? null : this::confirmDelete);
+        if (cloud) {
+            findViewById(R.id.cloud_actions).setVisibility(View.VISIBLE);
+            findViewById(R.id.cloud_settings).setOnClickListener(view -> editServer());
+            findViewById(R.id.cloud_refresh).setOnClickListener(view -> refresh());
+        }
         ListView list = findViewById(R.id.rank_list);
         emptyView = findViewById(R.id.rank_empty);
         list.setEmptyView(emptyView);
@@ -60,7 +72,11 @@ public class RankActivity extends Activity {
 
     private void refresh() {
         TextView title = findViewById(R.id.rank_title);
-        title.setText(getString(R.string.rank_title, selected.label));
+        title.setText(cloud ? selected.label + "云排行榜" : getString(R.string.rank_title, selected.label));
+        if (cloud) {
+            refreshCloud();
+            return;
+        }
         try {
             emptyView.setText(R.string.rank_empty);
             adapter.replaceScores(dao.getScores(selected.name()));
@@ -69,6 +85,53 @@ public class RankActivity extends Activity {
             emptyView.setText("读取成绩失败");
             adapter.replaceScores(Collections.emptyList());
         }
+    }
+
+    private void refreshCloud() {
+        int version = ++refreshVersion;
+        String endpoint = CloudRankClient.endpoint(this);
+        String difficulty = selected.name();
+        emptyView.setText("正在读取云排行榜…");
+        adapter.replaceScores(Collections.emptyList());
+        CloudRankClient.execute(() -> {
+            try {
+                var scores = CloudRankClient.query(endpoint, difficulty);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing() || version != refreshVersion) return;
+                    emptyView.setText("该难度暂无云端成绩");
+                    adapter.replaceScores(scores);
+                });
+            } catch (IOException e) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing() || version != refreshVersion) return;
+                    emptyView.setText("读取云排行榜失败，请检查服务器地址后刷新");
+                });
+            }
+        });
+    }
+
+    private void editServer() {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setSingleLine(true);
+        input.setText(CloudRankClient.endpoint(this));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("云排行榜服务器")
+                .setMessage("输入服务器地址，如 http://10.0.2.2:8080")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", null)
+                .create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            try {
+                CloudRankClient.saveEndpoint(this, input.getText().toString().trim());
+                dialog.dismiss();
+                refreshCloud();
+            } catch (IllegalArgumentException e) {
+                input.setError("请输入有效的 HTTP 或 HTTPS 服务器地址");
+            }
+        });
     }
 
     private void confirmDelete(PlayerScore score) {
@@ -88,7 +151,7 @@ public class RankActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        dao.close();
+        if (dao != null) dao.close();
         super.onDestroy();
     }
 }

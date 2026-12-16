@@ -248,11 +248,13 @@ public class GameActivity extends Activity {
                 .setMessage("我的得分 " + score + "  ·  对手得分 " + rivalScore)
                 .setView(resultForm)
                 .setPositiveButton("保存并查看排行", null)
+                .setNeutralButton("上传云榜", null)
                 .setNegativeButton("返回主菜单", (window, which) -> finish())
                 .setOnCancelListener(window -> finish())
                 .create();
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> uploadScore(dialog, score));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             if (!saveScore(score)) return;
             dialog.dismiss();
@@ -281,11 +283,13 @@ public class GameActivity extends Activity {
                 .setMessage(difficulty.label + "模式  ·  得分 " + score)
                 .setView(resultForm)
                 .setPositiveButton("保存并查看排行", null)
+                .setNeutralButton("上传云榜", null)
                 .setNegativeButton("返回主菜单", (window, which) -> finish())
                 .setOnCancelListener(window -> finish())
                 .create();
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> uploadScore(dialog, score));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             if (!saveScore(score)) return;
             dialog.dismiss();
@@ -296,11 +300,42 @@ public class GameActivity extends Activity {
         });
     }
 
-    private boolean saveScore(int score) {
+    private PlayerScore scoreEntry(int score) {
         String name = nameInput.getText().toString().trim();
         if (name.isEmpty()) name = "玩家";
+        return new PlayerScore(roundId, difficulty.name(), name, score, finishedAt);
+    }
+
+    private void uploadScore(AlertDialog dialog, int score) {
+        var button = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        String endpoint = CloudRankClient.endpoint(this);
+        PlayerScore entry = scoreEntry(score);
+        button.setEnabled(false);
+        nameInput.setEnabled(false);
+        button.setText("上传中…");
+        CloudRankClient.execute(() -> {
+            try {
+                CloudRankClient.upload(endpoint, entry);
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                    button.setText("已上传");
+                    Toast.makeText(this, "已上传至云排行榜", Toast.LENGTH_SHORT).show();
+                });
+            } catch (IOException e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                    button.setText("重试上传");
+                    button.setEnabled(true);
+                    nameInput.setEnabled(true);
+                    Toast.makeText(this, "上传失败，请检查云排行榜的服务器地址", Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private boolean saveScore(int score) {
         try (ScoreDao dao = ScoreStorage.open(this)) {
-            dao.addScore(new PlayerScore(roundId, difficulty.name(), name, score, finishedAt));
+            dao.addScore(scoreEntry(score));
             return true;
         } catch (IOException e) {
             Log.e("GameActivity", "Cannot save score", e);
