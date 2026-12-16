@@ -48,4 +48,25 @@
     <string name="history_loss">联机 · 失败</string>
     <string name="history_draw">联机 · 平局</string>
     <string name="history_row">%1$s · %2$s    %3$d 分</string>
+    <string name="supply_shop">道具商城</string>
+    <string name="shop_coins">余额  %1$d 金币</string>
+    <string name="shop_rules">完成对局获 20 金币，每 10 分额外获 1 金币。可选一件补给在下一局单机开局时使用。</string>
+    <string name="shop_scatter">散射弹舱</string>
+    <string name="shop_scatter_info">开局发射散射弹，持续 10 秒。</string>
+    <string name="shop_ring">环形弹舱</string>
+    <string name="shop_ring_info">开局发射环形弹，持续 10 秒。</string>
+    <string name="shop_owned">库存 %1$d 件</string>
+    <string name="shop_purchase">购买 %1$d 金币</string>
+    <string name="shop_buy_confirm">花费 %1$d 金币购买 1 件%2$s？</string>
+    <string name="shop_confirm">确认购买</string>
+    <string name="shop_equip">下局使用</string>
+    <string name="shop_unequip">取消使用</string>
+    <string name="shop_equipped">已选用</string>
+    <string name="shop_purchased">已购买%1$s</string>
+    <string name="shop_insufficient">金币不足</string>
+    <string name="shop_loading">正在读取商城…</string>
+    <string name="shop_failed">商城读取或更新失败</string>
+    <string name="shop_load_supply_failed">暂时无法读取开局补给</string>
+    <string name="shop_activated">%1$s已生效</string>
+    <string name="shop_round_coins">本局金币 +%1$d</string>
 </resources>

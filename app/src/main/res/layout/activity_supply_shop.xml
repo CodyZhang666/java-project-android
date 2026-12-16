@@ -1,0 +1,19 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/rank_background" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/supply_shop" android:textAppearance="@style/ScreenTitle"/>
+        <TextView android:id="@+id/shop_balance" style="@style/HudValue"
+            android:layout_marginTop="12dp" android:text="@string/shop_loading"
+            android:textColor="@color/accent"/>
+        <TextView style="@style/HudLabel" android:layout_marginTop="8dp"
+            android:textSize="15sp" android:text="@string/shop_rules"/>
+        <LinearLayout android:id="@+id/shop_products" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:orientation="vertical"/>
+        <Button android:id="@+id/shop_back" style="@style/MenuQuietButton"
+            android:layout_marginTop="8dp" android:text="@string/back_to_menu"/>
+    </LinearLayout>
+</ScrollView>

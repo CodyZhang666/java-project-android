@@ -24,7 +24,7 @@ final class MatchHistory extends SQLiteOpenHelper {
                    List<Entry> recent) {}
 
     MatchHistory(Context context) {
-        super(context.getApplicationContext(), "match-history.db", null, 1);
+        super(context.getApplicationContext(), "match-history.db", null, 2);
     }
 
     @Override
@@ -39,10 +39,15 @@ final class MatchHistory extends SQLiteOpenHelper {
                 )
                 """);
         db.execSQL("CREATE INDEX matches_recent ON matches (finished_at DESC, id)");
+        SupplyShop.createTables(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion == 1 && newVersion == 2) {
+            SupplyShop.createTables(db);
+            return;
+        }
         throw new IllegalStateException("Missing match history migration");
     }
 
@@ -53,7 +58,16 @@ final class MatchHistory extends SQLiteOpenHelper {
         values.put("result", entry.result().name());
         values.put("score", entry.score());
         values.put("finished_at", entry.finishedAt());
-        getWritableDatabase().insertWithOnConflict("matches", null, values, SQLiteDatabase.CONFLICT_IGNORE);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (db.insertWithOnConflict("matches", null, values, SQLiteDatabase.CONFLICT_IGNORE) != -1) {
+                SupplyShop.credit(db, entry.score());
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
     }
 
     Summary readSummary() {

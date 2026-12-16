@@ -59,10 +59,46 @@ public class GameActivity extends Activity {
             showResult(state.getInt("finalScore"), state.getString("playerName", ""));
             return;
         }
+        if (battleMode) {
+            startGame(null);
+        } else {
+            loadStartingSupply();
+        }
+    }
+
+    private void loadStartingSupply() {
+        var context = getApplicationContext();
+        MatchHistory.IO.execute(() -> {
+            SupplyShop.Item item = null;
+            boolean loaded = true;
+            try (MatchHistory history = new MatchHistory(context)) {
+                item = new SupplyShop(history).takeForRound(roundId);
+            } catch (android.database.SQLException e) {
+                loaded = false;
+                Log.e("GameActivity", "Cannot load starting supply", e);
+            }
+            SupplyShop.Item startingSupply = item;
+            boolean supplyLoaded = loaded;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!supplyLoaded) {
+                    Toast.makeText(this, R.string.shop_load_supply_failed, Toast.LENGTH_SHORT).show();
+                }
+                startGame(startingSupply);
+            });
+        });
+    }
+
+    private void startGame(SupplyShop.Item startingSupply) {
         ImageManager.load(getResources());
         if (getIntent().getBooleanExtra(SOUND, true)) audio = new GameAudio(this, main);
 
         GameRules game = difficulty.createGame();
+        if (startingSupply != null) {
+            startingSupply.apply(game.heroAircraft);
+            Toast.makeText(this, getString(R.string.shop_activated, getString(startingSupply.title)),
+                    Toast.LENGTH_SHORT).show();
+        }
         game.onHit = () -> main.post(() -> {
             if (audio != null) audio.playHit();
         });
@@ -101,6 +137,7 @@ public class GameActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         findViewById(R.id.pause_game).setOnClickListener(view -> showPause());
         if (battleMode) connectBattle();
+        updatePlayback();
     }
 
     @Override
@@ -285,7 +322,7 @@ public class GameActivity extends Activity {
                 : difficulty.label + "模式  ·  得分 " + score;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage(message)
+                .setMessage(message + "\n" + getString(R.string.shop_round_coins, SupplyShop.reward(score)))
                 .setView(resultForm)
                 .setPositiveButton("保存并查看排行", null)
                 .setNeutralButton("上传云榜", null)
