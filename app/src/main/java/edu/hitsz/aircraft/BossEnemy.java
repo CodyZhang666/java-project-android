@@ -7,7 +7,7 @@ import java.util.List;
 
 public class BossEnemy extends AbstractAircraft {
     private int directionX = 1;
-    private int xBoundary = 100;
+
 
     public BossEnemy(int x, int y, int speedX, int speedY, int hp) {
         super(x, y, speedX, speedY, hp);
@@ -16,16 +16,16 @@ public class BossEnemy extends AbstractAircraft {
 
     @Override
     public void forward() {
-        locationX += speedX * directionX;
-        if (locationX <= xBoundary || locationX >= GameField.WIDTH - xBoundary) {
-            directionX = -directionX;
-        }
-        if (locationY >= GameField.HEIGHT) vanish();
+        int margin = getWidth() / 2;
+        locationX = Math.max(margin, Math.min(GameField.WIDTH - margin, locationX + speedX * directionX));
+        if (locationX == margin) directionX = 1;
+        else if (locationX == GameField.WIDTH - margin) directionX = -1;
+        if (locationY < 135) locationY = Math.min(135, locationY + speedY);
     }
 
     @Override
     public List<BaseBullet> shoot() {
-        return shootStrategy.shoot(getLocationX(), getLocationY(), getSpeedY(), 1, 20, 1);
+        return shootStrategy.shoot(getLocationX(), getLocationY(), getSpeedY(), 1, 12, 15);
     }
 
     @Override

@@ -29,15 +29,17 @@ final class BattleClient {
     private final String host;
     private final int port;
     private final Listener listener;
+    private final Difficulty difficulty;
     private final ExecutorService outgoing = Executors.newSingleThreadExecutor();
     private volatile boolean closed;
     private Socket socket;
     private volatile PrintWriter writer;
 
-    BattleClient(String host, int port, Listener listener) {
+    BattleClient(String host, int port, Difficulty difficulty, Listener listener) {
         this.host = host;
         this.port = port;
         this.listener = listener;
+        this.difficulty = difficulty;
     }
 
     void connect() {
@@ -60,6 +62,7 @@ final class BattleClient {
                     if (closed) return;
                     writer = output;
                 }
+                output.println("{\"type\":\"JOIN\",\"difficulty\":\"" + difficulty.name() + "\"}");
                 listener.onConnected();
                 String line;
                 while (!closed && (line = reader.readLine()) != null) handle(line);

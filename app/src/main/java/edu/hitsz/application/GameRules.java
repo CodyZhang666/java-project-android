@@ -1,271 +1,271 @@
 package edu.hitsz.application;
 
-import edu.hitsz.aircraft.*;
-import edu.hitsz.bullet.BaseBullet;
+import edu.hitsz.aircraft.AbstractAircraft;
+import edu.hitsz.aircraft.BossEnemy;
+import edu.hitsz.aircraft.HeroAircraft;
 import edu.hitsz.basic.AbstractFlyingObject;
-import edu.hitsz.supply.*;
+import edu.hitsz.bullet.BaseBullet;
 import edu.hitsz.factory.*;
+import edu.hitsz.supply.*;
+
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
 import java.util.function.Consumer;
 
 public abstract class GameRules {
-    protected final HeroAircraft heroAircraft;
-    protected final List<AbstractAircraft> enemyAircrafts;
-    protected final List<BaseBullet> heroBullets;
-    protected final List<BaseBullet> enemyBullets;
-    protected final List<BaseSupply> supplies;
-    protected int enemyMaxNumber;
-    protected double enemySpawnCycle;
-    protected int enemySpawnCounter = 0;
-    protected double shootCycle;
-    protected int shootCounter = 0;
-    protected int score = 0;
-    protected final List<EnemyFactory> enemyFactories;
-    protected final Random random = new Random();
-    protected int bossScoreThreshold;          // 第一次召唤 Boss 所需分数
-    protected AbstractAircraft bossEnemy = null;
-    protected long elapsedMillis;
-    final int backgroundResource;
+    static final int TICK_MS = 20;
+    private static final int WAVE_MS = 18000;
+    private static final int HERO_VOLLEY_MS = 180;
+    private static final int HIT_GRACE_MS = 850;
+    private static final int FREEZE_MS = 3000;
+    private static final int BOSS_WARNING_MS = 1800;
+    private static final int MAX_BOMBS = 2;
+    private static final List<EnemyFactory> ENEMIES = List.of(new MobEnemyFactory(),
+            new EliteEnemyFactory(), new ElitePlusEnemyFactory(), new AceEnemyFactory());
+
+    final FlightProfile profile;
+    final HeroAircraft heroAircraft;
+    final List<AbstractAircraft> enemyAircrafts = new ArrayList<>();
+    final List<BaseBullet> heroBullets = new ArrayList<>();
+    final List<BaseBullet> enemyBullets = new ArrayList<>();
+    final List<BaseSupply> supplies = new ArrayList<>();
+    final List<Impact> impacts = new ArrayList<>();
+    final Random random = new Random();
+    int score;
+    int bombs;
+    int hitGrace;
+    int freezeRemaining;
+    int bossWarning;
+    int wave = 1;
+    long elapsedMillis;
+    String notice = "";
+    int noticeRemaining;
+    AbstractAircraft bossEnemy;
     private boolean gameEnded;
-    static final int TICK_MS = 40;
+    private int nextBossScore;
+    private int spawnRemaining = 500;
+    private int heroVolley;
+    private int enemyVolley;
+    private int killsSinceSupply;
+
     Runnable onHit = () -> {};
     Consumer<Boolean> onSupply = isBomb -> {};
     Consumer<Boolean> onBossChanged = present -> {};
 
-    protected int lastBossScore = 0;            // 上次召唤 Boss 时的分数
-    protected int bossScoreInterval = 100;      // 每次召唤需要额外增加的分数（普通难度100，困难可覆盖为80）
+    record Impact(int x, int y, boolean destruction, long expires) {}
 
-    protected GameRules(int backgroundResource) {
-        this.backgroundResource = backgroundResource;
-        heroAircraft = new HeroAircraft(GameField.WIDTH / 2, GameField.HEIGHT, 0, 0, 200);
-        heroAircraft.setLocation(GameField.WIDTH / 2, GameField.HEIGHT - heroAircraft.getHeight());
-        enemyAircrafts = new LinkedList<>();
-        heroBullets = new LinkedList<>();
-        enemyBullets = new LinkedList<>();
-        supplies = new LinkedList<>();
-        enemyFactories = Arrays.asList(
-                new MobEnemyFactory(),
-                new EliteEnemyFactory(),
-                new ElitePlusEnemyFactory(),
-                new AceEnemyFactory()
-        );
+    protected GameRules(FlightProfile profile) {
+        this.profile = profile;
+        nextBossScore = profile.firstBoss;
+        enemyVolley = profile.volleyMs;
+        heroAircraft = new HeroAircraft(GameField.WIDTH / 2, GameField.HEIGHT - 70, 0, 0, profile.health);
     }
 
     final void tick() {
         if (gameEnded) return;
         elapsedMillis += TICK_MS;
+        wave = 1 + (int) (elapsedMillis / WAVE_MS);
+        hitGrace = Math.max(0, hitGrace - TICK_MS);
+        freezeRemaining = Math.max(0, freezeRemaining - TICK_MS);
+        noticeRemaining = Math.max(0, noticeRemaining - TICK_MS);
         heroAircraft.advanceStrategy(TICK_MS);
-        for (AbstractAircraft enemy : enemyAircrafts) enemy.advanceFreeze(TICK_MS);
+        impacts.removeIf(impact -> impact.expires <= elapsedMillis);
 
-        if (++enemySpawnCounter >= enemySpawnCycle) {
-            enemySpawnCounter = 0;
-            if (enemyAircrafts.size() < enemyMaxNumber && bossEnemy == null) spawnEnemy();
-        }
-        int threshold = lastBossScore == 0 ? bossScoreThreshold : lastBossScore + bossScoreInterval;
-        if (shouldSpawnBoss() && bossEnemy == null && score >= threshold) spawnBoss();
-        shootAction();
-        bulletsMoveAction();
-        aircraftsMoveAction();
-        for (BaseSupply supply : supplies) supply.forward();
-        crashCheckAction();
-        postProcessAction();
+        updateSpawns();
+        shoot();
+        heroBullets.forEach(BaseBullet::forward);
+        enemyBullets.forEach(BaseBullet::forward);
+        if (freezeRemaining == 0) enemyAircrafts.forEach(AbstractAircraft::forward);
+        supplies.forEach(BaseSupply::forward);
+        handleCollisions();
+        heroBullets.removeIf(AbstractFlyingObject::notValid);
+        enemyBullets.removeIf(AbstractFlyingObject::notValid);
+        enemyAircrafts.removeIf(AbstractFlyingObject::notValid);
+        supplies.removeIf(AbstractFlyingObject::notValid);
         if (bossEnemy != null && bossEnemy.notValid()) {
             bossEnemy = null;
             onBossChanged.accept(false);
         }
         gameEnded = heroAircraft.getHp() <= 0;
-        increaseDifficulty();
     }
 
-    final boolean isOver() {
-        return gameEnded;
+    private void updateSpawns() {
+        if (bossWarning > 0) {
+            bossWarning -= TICK_MS;
+            if (bossWarning <= 0) {
+                BossEnemy boss = new BossEnemy(GameField.WIDTH / 2, -105, 3, 3, profile.bossHealth);
+                bossEnemy = boss;
+                enemyAircrafts.add(boss);
+                enemyVolley = profile.volleyMs;
+                onBossChanged.accept(true);
+            }
+            return;
+        }
+        if (bossEnemy != null) return;
+        if (nextBossScore > 0 && score >= nextBossScore) {
+            bossWarning = BOSS_WARNING_MS;
+            nextBossScore = score + profile.nextBoss;
+            enemyBullets.clear();
+            return;
+        }
+        if ((spawnRemaining -= TICK_MS) > 0) return;
+        spawnRemaining = Math.max(profile.spawnMs * 2 / 3, profile.spawnMs - (wave - 1) * 120);
+        if (enemyAircrafts.size() >= profile.enemyLimit) return;
+        spawnEnemy();
+        if (profile == FlightProfile.HARD && wave >= 2 && enemyAircrafts.size() < profile.enemyLimit
+                && random.nextInt(4) == 0) spawnEnemy();
     }
+
+    private void spawnEnemy() {
+        int type = profile.enemyType(random.nextInt(100), wave);
+        AbstractAircraft enemy = ENEMIES.get(type).createEnemy(GameField.WIDTH / 2, -40);
+        int margin = enemy.getWidth() / 2 + 16;
+        enemy.setLocation(margin + random.nextInt(GameField.WIDTH - 2 * margin), -enemy.getHeight() / 2);
+        enemy.configureFlight(profile == FlightProfile.EASY ? 2 : profile == FlightProfile.NORMAL ? 3 : 4);
+        enemyAircrafts.add(enemy);
+    }
+
+    private void shoot() {
+        if ((heroVolley -= TICK_MS) <= 0) {
+            heroVolley = HERO_VOLLEY_MS;
+            for (BaseBullet bullet : heroAircraft.shoot()) {
+                bullet.configureVelocity(profile.heroShotSpeed, bullet.getPower());
+                heroBullets.add(bullet);
+            }
+        }
+        if (freezeRemaining > 0 || (enemyVolley -= TICK_MS) > 0) return;
+        enemyVolley = Math.max(profile.volleyMs * 3 / 4, profile.volleyMs - (wave - 1) * 55);
+        int targetX = heroAircraft.getLocationX();
+        int targetY = heroAircraft.getLocationY();
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            if (enemy.getLocationY() < enemy.getHeight() / 2 || enemy.getLocationY() + 45 >= targetY) continue;
+            for (BaseBullet bullet : enemy.shoot()) {
+                int damage = profile.bulletDamage + (enemy == bossEnemy ? 5 : 0);
+                bullet.configureVelocity(profile.enemyShotSpeed, damage);
+                if (enemy == bossEnemy && profile == FlightProfile.HARD) {
+                    bullet.driftToward(targetX, targetY);
+                }
+                enemyBullets.add(bullet);
+            }
+        }
+    }
+
+    final boolean isOver() { return gameEnded; }
 
     final void moveHero(float x, float y) {
         int halfWidth = heroAircraft.getWidth() / 2;
         int halfHeight = heroAircraft.getHeight() / 2;
-        heroAircraft.setLocation(
-                Math.max(halfWidth, Math.min(GameField.WIDTH - halfWidth, x)),
-                Math.max(halfHeight, Math.min(GameField.HEIGHT - halfHeight, y)));
+        heroAircraft.setLocation(Math.max(halfWidth, Math.min(GameField.WIDTH - halfWidth, x)),
+                Math.max(72, Math.min(GameField.HEIGHT - halfHeight, y)));
     }
 
-    protected void spawnEnemy() {
-        int y = random.nextInt(GameField.HEIGHT / 20);
-        EnemyFactory factory = enemyFactories.get(random.nextInt(enemyFactories.size()));
-        AbstractAircraft enemy = factory.createEnemy(GameField.WIDTH / 2, y);
-        int halfWidth = enemy.getWidth() / 2;
-        enemy.setLocation(halfWidth + random.nextInt(GameField.WIDTH - 2 * halfWidth), y);
-        enemyAircrafts.add(enemy);
-    }
-
-    protected boolean shouldSpawnBoss() { return true; }
-    protected void increaseDifficulty() { }
-    protected void onBossSpawn(BossEnemy boss) { }
-
-    private void spawnBoss() {
-
-        lastBossScore = score;   // 记录本次召唤时的分数
-        int x = GameField.WIDTH / 2;
-        int y = 100;
-        BossEnemyFactory factory = new BossEnemyFactory();
-        bossEnemy = factory.createEnemy(x, y);
-        if (bossEnemy instanceof BossEnemy) {
-            onBossSpawn((BossEnemy) bossEnemy);
-        }
-        enemyAircrafts.add(bossEnemy);
-        onBossChanged.accept(true);
-
-
-
-    }
-
-    private void shootAction() {
-        shootCounter++;
-        if (shootCounter >= shootCycle) {
-            shootCounter = 0;
-            heroBullets.addAll(heroAircraft.shoot());
-            for (AbstractAircraft enemy : enemyAircrafts) {
-                enemyBullets.addAll(enemy.shoot());
-            }
-        }
-    }
-
-    private void bulletsMoveAction() {
-        for (BaseBullet b : heroBullets) b.forward();
-        for (BaseBullet b : enemyBullets) b.forward();
-    }
-
-    private void aircraftsMoveAction() {
-        for (AbstractAircraft e : enemyAircrafts) e.forward();
-    }
-
-    private void crashCheckAction() {
-
-        // 1. 英雄子弹 vs 敌机
+    private void handleCollisions() {
         for (BaseBullet bullet : heroBullets) {
             if (bullet.notValid()) continue;
             for (AbstractAircraft enemy : enemyAircrafts) {
-                if (enemy.notValid()) continue;
-                if (enemy.crash(bullet)) {
-                    onHit.run();
-                    enemy.decreaseHp(bullet.getPower());
-                    bullet.vanish();
-                    if (enemy.notValid()) {
-                        int addScore = (enemy instanceof BossEnemy) ? 100 : 10;
-                        score += addScore;
-
-
-                        if (enemy instanceof EliteEnemy) {
-                            dropSupply(enemy, 0.3, new String[]{"Blood","Fire","FirePlus","Bomb"});
-                        } else if (enemy instanceof ElitePlusEnemy) {
-                            dropSupply(enemy, 0.35, new String[]{"Blood","Fire","FirePlus","Bomb"});
-                        } else if (enemy instanceof AceEnemy) {
-                            dropSupply(enemy, 0.4, new String[]{"Blood","Fire","FirePlus","Bomb","Freeze"});
-                        } else if (enemy instanceof BossEnemy) {
-                            for (int i = 0; i < 3; i++) {
-                                dropSupply(enemy, 1.0, new String[]{"Blood","Fire","FirePlus","Bomb","Freeze"});
-                            }
-
-
-
-                        }
-                    }
-                }
-                if (bullet.notValid()) break;
-            }
-        }
-
-        for (AbstractAircraft enemy : enemyAircrafts) {
-            if (!enemy.notValid() && enemy.crash(heroAircraft)) {
-                enemy.vanish();
-                heroAircraft.decreaseHp(heroAircraft.getHp());
-                return;
-            }
-        }
-
-        // 2. 敌机子弹攻击英雄机
-        for (BaseBullet bullet : enemyBullets) {
-            if (bullet.notValid()) continue;
-            if (bullet.crash(heroAircraft)) {
-                onHit.run();
-                heroAircraft.decreaseHp(bullet.getPower());
+                if (enemy.notValid() || !bullet.crash(enemy)) continue;
                 bullet.vanish();
-                if (heroAircraft.getHp() <= 0) {
-                    return;
-                }
+                enemy.decreaseHp(bullet.getPower());
+                onHit.run();
+                if (enemy.notValid()) awardKill(enemy, true);
+                else impact(bullet, false);
+                break;
             }
         }
 
-        // 3. 英雄机拾取道具
-        Iterator<BaseSupply> it = supplies.iterator();
-        while (it.hasNext()) {
-            BaseSupply supply = it.next();
-            if (!supply.notValid() && supply.crash(heroAircraft)) {
-                onSupply.accept(supply instanceof BombSupply);
-                if (supply instanceof FireSupply) {
-                    heroAircraft.setScatterStrategy();
-
-                } else if (supply instanceof FirePlusSupply) {
-                    heroAircraft.setRingStrategy();
-
-                } else if (supply instanceof BombSupply) {
-                    applyBombToEnemies();
-                } else if (supply instanceof FreezeSupply) {
-                    applyFreezeToEnemies();
-                } else {
-                    supply.effect(heroAircraft);
-                }
-                supply.vanish();
-                it.remove();
-            }
-        }
-    }
-
-    private void applyBombToEnemies() {
-        int bombScore = 0;
-        List<AbstractAircraft> toRemove = new ArrayList<>();
         for (AbstractAircraft enemy : enemyAircrafts) {
-            if (!(enemy instanceof BossEnemy)) {
-                enemy.onBomb();
-                if (enemy.notValid()) {
-                    bombScore += 10;
-                    toRemove.add(enemy);
-                }
+            if (enemy.notValid() || !enemy.crash(heroAircraft)) continue;
+            if (enemy != bossEnemy) {
+                enemy.vanish();
+                impact(enemy, true);
+            }
+            damageHero(profile.ramDamage + (enemy == bossEnemy ? 12 : 0));
+        }
+
+        for (BaseBullet bullet : enemyBullets) {
+            if (!bullet.notValid() && bullet.crash(heroAircraft)) {
+                bullet.vanish();
+                damageHero(bullet.getPower());
+            }
+        }
+        if (heroAircraft.getHp() == 0) return;
+
+        for (BaseSupply supply : supplies) {
+            if (supply.notValid() || !supply.crash(heroAircraft)) continue;
+            supply.vanish();
+            if (supply instanceof BombSupply) {
+                bombs = Math.min(MAX_BOMBS, bombs + 1);
+                announce("炸弹就绪");
+            } else if (supply instanceof FreezeSupply) {
+                freezeRemaining = FREEZE_MS;
+                announce("冻结敌机");
             } else {
-                enemy.onBomb();
+                int before = heroAircraft.getHp();
+                supply.effect(heroAircraft);
+                if (supply instanceof BloodSupply) {
+                    announce(before == heroAircraft.getHp() ? "生命已满" : "生命 +" + (heroAircraft.getHp() - before));
+                } else {
+                    announce(heroAircraft.weaponLabel());
+                }
             }
+            onSupply.accept(false);
         }
-        enemyAircrafts.removeAll(toRemove);
-        score += bombScore;
+    }
+
+    final void useBomb() {
+        if (bombs == 0 || gameEnded) return;
+        bombs--;
         enemyBullets.clear();
-
-    }
-
-    private void applyFreezeToEnemies() {
         for (AbstractAircraft enemy : enemyAircrafts) {
-            enemy.onFreeze();
+            if (enemy.notValid()) continue;
+            enemy.decreaseHp(enemy == bossEnemy ? 100 : enemy.getHp());
+            if (enemy.notValid()) awardKill(enemy, false);
         }
-
+        announce("炸弹已引爆");
+        onSupply.accept(true);
     }
 
-    private void dropSupply(AbstractAircraft enemy, double rate, String[] types) {
-        if (random.nextDouble() < rate) {
-            String type = types[random.nextInt(types.length)];
-            BaseSupply supply = BaseSupplyFactory.createSupply(type,
-                    enemy.getLocationX(), enemy.getLocationY(), 0, 5);
-            supplies.add(supply);
+    private void damageHero(int amount) {
+        if (hitGrace > 0 || heroAircraft.getHp() == 0) return;
+        heroAircraft.decreaseHp(amount);
+        hitGrace = HIT_GRACE_MS;
+        impact(heroAircraft, false);
+        onHit.run();
+    }
+
+    private void awardKill(AbstractAircraft enemy, boolean allowDrop) {
+        boolean boss = enemy == bossEnemy;
+        score += boss ? 120 : 10;
+        impact(enemy, true);
+        if (boss) {
+            drop("Blood", enemy.getLocationX() - 54, enemy.getLocationY());
+            if (allowDrop) drop("FirePlus", enemy.getLocationX() + 54, enemy.getLocationY());
+        } else if (allowDrop && ++killsSinceSupply >= profile.guaranteedSupplyKills) {
+            killsSinceSupply = 0;
+            int roll = random.nextInt(100);
+            String type;
+            if (heroAircraft.getHp() * 2 < profile.health && roll < 55) type = "Blood";
+            else if (bombs == MAX_BOMBS || roll < 36) type = roll < 18 ? "Blood" : "Fire";
+            else if (roll < 58) type = "FirePlus";
+            else if (roll < 80) type = "Bomb";
+            else type = "Freeze";
+            drop(type, enemy.getLocationX(), enemy.getLocationY());
         }
     }
 
-    private void postProcessAction() {
-        enemyBullets.removeIf(AbstractFlyingObject::notValid);
-        heroBullets.removeIf(AbstractFlyingObject::notValid);
-        enemyAircrafts.removeIf(AbstractFlyingObject::notValid);
-        supplies.removeIf(AbstractFlyingObject::notValid);
+    private void drop(String type, int x, int y) {
+        supplies.add(BaseSupplyFactory.createSupply(type,
+                Math.max(24, Math.min(GameField.WIDTH - 24, x)), Math.max(15, y), 0, 3));
+    }
+
+    private void announce(String message) {
+        notice = message;
+        noticeRemaining = 1300;
+    }
+
+    private void impact(AbstractFlyingObject object, boolean destruction) {
+        impacts.add(new Impact(object.getLocationX(), object.getLocationY(), destruction,
+                elapsedMillis + (destruction ? 280 : 160)));
     }
 }

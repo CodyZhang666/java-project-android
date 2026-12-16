@@ -40,7 +40,8 @@ public class BattleSetupActivity extends Activity {
         }
         Intent intent = new Intent(this, GameActivity.class);
         intent.putExtra(GameActivity.DIFFICULTY, difficulty.name());
-        intent.putExtra(GameActivity.SOUND, true);
+        intent.putExtra(GameActivity.SOUND, getSharedPreferences("settings", MODE_PRIVATE)
+                .getBoolean("sound", true));
         intent.putExtra(GameActivity.BATTLE_MODE, true);
         intent.putExtra(GameActivity.BATTLE_HOST, host);
         intent.putExtra(GameActivity.BATTLE_PORT, port);

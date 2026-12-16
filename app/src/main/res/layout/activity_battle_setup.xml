@@ -1,19 +1,19 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:fillViewport="true" android:background="@color/ui_background">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:gravity="center_vertical" android:padding="24dp">
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:text="@string/battle_title" android:textAppearance="@style/ScreenTitle"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:text="先启动电脑上的 battle-server，再由两名玩家输入相同的地址和端口。"
+            android:layout_marginTop="8dp" android:text="@string/battle_match_instructions"
             android:textColor="@color/text_secondary" android:textSize="15sp"/>
         <EditText android:id="@+id/battle_host" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="24dp"
-            android:hint="@string/battle_server_hint" android:inputType="textUri" android:text="10.0.2.2"/>
+            android:hint="@string/battle_server_hint" android:inputType="textUri" android:text="@string/battle_default_host" android:importantForAutofill="no"/>
         <EditText android:id="@+id/battle_port" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_marginTop="8dp"
-            android:hint="@string/battle_port_hint" android:inputType="number" android:text="8888"/>
+            android:hint="@string/battle_port_hint" android:inputType="number" android:text="@string/battle_default_port" android:importantForAutofill="no"/>
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="24dp" android:text="@string/battle_choose_difficulty"
             android:textColor="@color/text_secondary" android:textSize="14sp"/>

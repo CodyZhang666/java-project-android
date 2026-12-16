@@ -8,9 +8,9 @@
     <LinearLayout android:id="@+id/cloud_actions" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:orientation="horizontal" android:visibility="gone">
         <Button android:id="@+id/cloud_settings" style="@style/CompactButton"
-            android:layout_width="0dp" android:layout_weight="1" android:text="服务器地址"/>
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/rank_server_address"/>
         <Button android:id="@+id/cloud_refresh" style="@style/CompactButton"
-            android:layout_width="0dp" android:layout_weight="1" android:text="刷新"/>
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/rank_refresh"/>
     </LinearLayout>
     <Spinner android:id="@+id/rank_difficulty" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:minHeight="48dp"

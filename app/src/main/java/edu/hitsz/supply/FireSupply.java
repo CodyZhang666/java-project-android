@@ -8,6 +8,6 @@ public class FireSupply extends BaseSupply {
     }
     @Override
     public void effect(HeroAircraft hero) {
-        System.out.println("FireSupply active!");
+        hero.setScatterStrategy();
     }
 }

@@ -13,7 +13,7 @@ public class StraightShootStrategy implements ShootStrategy {
     public List<BaseBullet> shoot(int x, int y, int speedY, int direction, int shootNum, int power) {
         List<BaseBullet> res = new LinkedList<>();
         int bulletX = x;
-        int bulletY = y + direction * 2;
+        int bulletY = y + direction * 20;
         int bulletSpeedY = speedY + direction * 5;
         if (isHero) {
             res.add(new HeroBullet(bulletX, bulletY, 0, bulletSpeedY, power));

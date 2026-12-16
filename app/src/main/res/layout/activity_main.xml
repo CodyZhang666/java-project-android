@@ -1,56 +1,108 @@
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent">
-    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
-        android:src="@drawable/bg2" android:scaleType="centerCrop"
-        android:importantForAccessibility="no"/>
-    <View android:layout_width="match_parent" android:layout_height="match_parent"
-        android:background="@drawable/menu_scrim"/>
-    <ScrollView android:layout_width="match_parent" android:layout_height="match_parent"
-        android:fillViewport="true" android:clipToPadding="false">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:gravity="center" android:padding="24dp">
-            <ImageView android:layout_width="96dp" android:layout_height="96dp"
-                android:layout_marginBottom="12dp" android:background="@drawable/hero_backplate"
-                android:padding="17dp" android:src="@drawable/hero" android:scaleType="fitCenter"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:fillViewport="true" android:background="@drawable/hangar_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingStart="18dp" android:paddingEnd="18dp"
+        android:paddingTop="16dp" android:paddingBottom="14dp">
+        <FrameLayout android:id="@+id/flight_banner" android:layout_width="match_parent"
+            android:layout_height="146dp" android:background="@drawable/route_scrim"
+            android:outlineProvider="background">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/bg2" android:scaleType="centerCrop"
                 android:importantForAccessibility="no"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:fontFamily="sans-serif"
-                android:text="@string/app_name" android:textAppearance="@style/ScreenTitle"
-                android:shadowColor="#B3061022" android:shadowRadius="8"/>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:gravity="center" android:layout_marginTop="6dp"
-                android:text="@string/game_controls" android:textColor="@color/text_secondary"
-                android:textSize="15sp"/>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="24dp" android:orientation="vertical"
-                android:background="@drawable/ui_panel" android:padding="14dp">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/select_difficulty" android:textSize="14sp"
-                    android:fontFamily="sans-serif-medium" android:textColor="@color/text_secondary"/>
-                    <Button android:id="@+id/easy" style="@style/MenuPrimaryButton"
-                        android:layout_marginTop="8dp" android:text="@string/difficulty_easy"/>
-                    <Button android:id="@+id/normal" style="@style/MenuButton"
-                        android:layout_marginTop="8dp" android:text="@string/difficulty_normal"/>
-                    <Button android:id="@+id/hard" style="@style/MenuButton"
-                        android:layout_marginTop="8dp" android:text="@string/difficulty_hard"/>
-                    <Button android:id="@+id/battle" style="@style/MenuPrimaryButton"
-                        android:layout_marginTop="12dp" android:text="@string/battle_mode"/>
-                <View android:layout_width="match_parent" android:layout_height="1dp"
-                    android:layout_marginTop="14dp" android:layout_marginBottom="4dp"
-                    android:background="@color/ui_line"/>
-                    <Button android:id="@+id/ranking" style="@style/MenuQuietButton"
-                        android:layout_marginTop="8dp" android:text="@string/local_ranking"/>
-                    <Button android:id="@+id/cloud_ranking" style="@style/MenuQuietButton"
-                        android:layout_marginTop="8dp" android:text="云排行榜"/>
-                    <Button android:id="@+id/match_history" style="@style/MenuQuietButton"
-                        android:layout_marginTop="8dp" android:text="@string/match_history"/>
-                    <Button android:id="@+id/supply_shop" style="@style/MenuQuietButton"
-                        android:layout_marginTop="8dp" android:text="@string/supply_shop"/>
-                <Switch android:id="@+id/sound" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:minHeight="48dp"
-                    android:layout_marginTop="6dp" android:switchPadding="16dp"
-                    android:text="@string/music_and_effects" android:textSize="16sp"/>
+            <View android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@drawable/route_scrim"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                    android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:text="@string/app_name" android:textAppearance="@style/ScreenTitle"/>
+                    <TextView style="@style/HudLabel" android:text="@string/game_controls"
+                        android:layout_marginTop="4dp" android:textSize="15sp"/>
+                </LinearLayout>
+                <ImageView android:layout_width="110dp" android:layout_height="110dp"
+                    android:src="@drawable/hero" android:scaleType="fitCenter"
+                    android:rotation="-12" android:importantForAccessibility="no"/>
             </LinearLayout>
+        </FrameLayout>
+        <TextView style="@style/HudValue" android:text="@string/flight_brief"
+            android:layout_marginTop="14dp" android:textSize="16sp"/>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="78dp"
+            android:layout_marginTop="8dp" android:background="@drawable/route_scrim"
+            android:outlineProvider="background">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/bg2" android:scaleType="centerCrop" android:importantForAccessibility="no"/>
+            <View android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@drawable/route_scrim"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                android:orientation="vertical" android:gravity="center_vertical"
+                android:importantForAccessibility="noHideDescendants"
+                android:paddingStart="14dp" android:paddingEnd="14dp">
+                <TextView style="@style/HudValue" android:text="@string/flight_easy" android:textSize="18sp"/>
+                <TextView style="@style/HudLabel" android:text="@string/flight_easy_detail"
+                    android:textColor="#D4E3F2" android:textSize="13sp"/>
+            </LinearLayout>
+            <Button android:id="@+id/easy" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/flight_easy"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="78dp"
+            android:layout_marginTop="8dp" android:background="@drawable/route_scrim"
+            android:outlineProvider="background">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/bg" android:scaleType="centerCrop" android:importantForAccessibility="no"/>
+            <View android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@drawable/route_scrim"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                android:orientation="vertical" android:gravity="center_vertical"
+                android:importantForAccessibility="noHideDescendants"
+                android:paddingStart="14dp" android:paddingEnd="14dp">
+                <TextView style="@style/HudValue" android:text="@string/flight_normal" android:textSize="18sp"/>
+                <TextView style="@style/HudLabel" android:text="@string/flight_normal_detail"
+                    android:textColor="#D4E3F2" android:textSize="13sp"/>
+            </LinearLayout>
+            <Button android:id="@+id/normal" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/flight_normal"/>
+        </FrameLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="78dp"
+            android:layout_marginTop="8dp" android:background="@drawable/route_scrim"
+            android:outlineProvider="background">
+            <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+                android:src="@drawable/bg3" android:scaleType="centerCrop" android:importantForAccessibility="no"/>
+            <View android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="@drawable/route_scrim"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+                android:orientation="vertical" android:gravity="center_vertical"
+                android:importantForAccessibility="noHideDescendants"
+                android:paddingStart="14dp" android:paddingEnd="14dp">
+                <TextView style="@style/HudValue" android:text="@string/flight_hard" android:textSize="18sp"/>
+                <TextView style="@style/HudLabel" android:text="@string/flight_hard_detail"
+                    android:textColor="#D4E3F2" android:textSize="13sp"/>
+            </LinearLayout>
+            <Button android:id="@+id/hard" android:layout_width="match_parent" android:layout_height="match_parent"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/flight_hard"/>
+        </FrameLayout>
+        <Button android:id="@+id/battle" style="@style/MenuPrimaryButton"
+            android:layout_marginTop="10dp" android:minHeight="48dp" android:text="@string/battle_mode"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="6dp">
+            <Button android:id="@+id/ranking" style="@style/CompactButton"
+                android:layout_width="0dp" android:layout_weight="1" android:text="@string/local_ranking"/>
+            <Button android:id="@+id/cloud_ranking" style="@style/CompactButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="@string/cloud_rank_menu"/>
         </LinearLayout>
-    </ScrollView>
-</FrameLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="6dp">
+            <Button android:id="@+id/match_history" style="@style/CompactButton"
+                android:layout_width="0dp" android:layout_weight="1" android:text="@string/match_history"/>
+            <Button android:id="@+id/supply_shop" style="@style/CompactButton"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="6dp" android:text="@string/supply_shop"/>
+        </LinearLayout>
+        <Switch android:id="@+id/sound" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp" android:switchPadding="12dp"
+            android:text="@string/music_and_effects" android:textSize="15sp"/>
+    </LinearLayout>
+</ScrollView>

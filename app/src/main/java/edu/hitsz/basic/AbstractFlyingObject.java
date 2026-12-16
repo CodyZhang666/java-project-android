@@ -1,6 +1,7 @@
 package edu.hitsz.basic;
 
 import edu.hitsz.aircraft.AbstractAircraft;
+import edu.hitsz.aircraft.HeroAircraft;
 import edu.hitsz.application.ImageManager;
 import edu.hitsz.application.GameField;
 
@@ -55,36 +56,30 @@ public abstract class AbstractFlyingObject {
         }
     }
 
-    /**
-     * 碰撞检测，当对方坐标进入我方范围，判定我方击中<br>
-     * 对方与我方覆盖区域有交叉即判定撞击。
-     *  <br>
-     * 非飞机对象区域：
-     *  横向，[x - width/2, x + width/2]
-     *  纵向，[y - height/2, y + height/2]
-     *  <br>
-     * 飞机对象区域：
-     *  横向，[x - width/2, x + width/2]
-     *  纵向，[y - height/4, y + height/4]
-     *
-     * @param flyingObject 撞击对方
-     * @return true: 我方被击中; false 我方未被击中
-     */
-    public boolean crash(AbstractFlyingObject flyingObject) {
-        // 缩放因子，用于控制 y轴方向区域范围
-        int factor = this instanceof AbstractAircraft ? 2 : 1; //我方
-        int fFactor = flyingObject instanceof AbstractAircraft ? 2 : 1;//对方
+    public boolean crash(AbstractFlyingObject other) {
+        return Math.abs(locationX - other.locationX) < hitHalfWidth() + other.hitHalfWidth()
+                && Math.abs(locationY - other.locationY) < hitHalfHeight() + other.hitHalfHeight();
+    }
 
-        //对方坐标、宽度、高度
-        int x = flyingObject.getLocationX();
-        int y = flyingObject.getLocationY();
-        int fWidth = flyingObject.getWidth();
-        int fHeight = flyingObject.getHeight();
+    protected final boolean sweptCrash(AbstractFlyingObject other, int fromX, int fromY, int toX, int toY) {
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(toX - fromX, toY - fromY) / 5));
+        float halfWidth = hitHalfWidth() + other.hitHalfWidth();
+        float halfHeight = hitHalfHeight() + other.hitHalfHeight();
+        for (int i = 0; i <= samples; i++) {
+            float part = (float) i / samples;
+            if (Math.abs(fromX + (toX - fromX) * part - other.locationX) < halfWidth
+                    && Math.abs(fromY + (toY - fromY) * part - other.locationY) < halfHeight) return true;
+        }
+        return false;
+    }
 
-        return x + (fWidth+this.getWidth())/2 > locationX
-                && x - (fWidth+this.getWidth())/2 < locationX
-                && y + ( fHeight/fFactor+this.getHeight()/factor )/2 > locationY
-                && y - ( fHeight/fFactor+this.getHeight()/factor )/2 < locationY;
+    private float hitHalfWidth() {
+        if (this instanceof HeroAircraft) return getWidth() * .20f;
+        return getWidth() * (this instanceof AbstractAircraft ? .37f : .40f);
+    }
+
+    private float hitHalfHeight() {
+        return getHeight() * (this instanceof AbstractAircraft ? .30f : .40f);
     }
 
     public int getLocationX() {

@@ -9,6 +9,8 @@ import android.os.Looper;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import android.widget.Button;
+import android.widget.ProgressBar;
 import android.text.InputFilter;
 import android.util.Log;
 import android.widget.EditText;
@@ -40,6 +42,7 @@ public class GameActivity extends Activity {
     private boolean battleMode;
     private boolean battleStarted;
     private boolean localBattleDead;
+    private boolean battleInterrupted;
     private int lastSentScore = Integer.MIN_VALUE;
     private BattleClient battleClient;
     private TextView rivalScoreValue;
@@ -111,6 +114,22 @@ public class GameActivity extends Activity {
         setContentView(R.layout.activity_game);
         TextView scoreValue = findViewById(R.id.hud_score);
         TextView healthValue = findViewById(R.id.hud_hp);
+        ProgressBar healthBar = findViewById(R.id.hud_health_bar);
+        ProgressBar bossBar = findViewById(R.id.hud_boss_bar);
+        TextView sector = findViewById(R.id.hud_sector);
+        TextView weapon = findViewById(R.id.hud_weapon);
+        TextView notice = findViewById(R.id.hud_notice);
+        Button bomb = findViewById(R.id.use_bomb);
+        sector.setText(getString(R.string.hud_sector_wave, difficulty.sector, 1));
+        weapon.setText(game.heroAircraft.weaponLabel());
+        healthBar.setMax(game.profile.health);
+        healthBar.setProgress(game.profile.health);
+        bossBar.setMax(game.profile.bossHealth);
+        bomb.setEnabled(false);
+        bomb.setText(getString(R.string.hud_bomb_count, 0));
+        bomb.setOnClickListener(view -> {
+            if (surface != null) surface.requestBomb();
+        });
         rivalScoreValue = findViewById(R.id.hud_rival_score);
         battleStatus = findViewById(R.id.battle_status);
         if (battleMode) {
@@ -124,12 +143,22 @@ public class GameActivity extends Activity {
             if (battleMode) onLocalBattleDead(score);
             else showResult(score, "");
         }),
-                (score, health) -> main.post(() -> {
-                    scoreValue.setText(String.valueOf(score));
-                    healthValue.setText(String.valueOf(health));
-                    if (battleMode && battleStarted && score != lastSentScore) {
-                        lastSentScore = score;
-                        battleClient.sendScore(score);
+                hud -> main.post(() -> {
+                    scoreValue.setText(String.valueOf(hud.score()));
+                    healthValue.setText(String.valueOf(hud.health()));
+                    healthBar.setProgress(hud.health());
+                    sector.setText(getString(R.string.hud_sector_wave, difficulty.sector, hud.wave()));
+                    weapon.setText(hud.weaponSeconds() == 0 ? hud.weapon()
+                            : getString(R.string.hud_timed_weapon, hud.weapon(), hud.weaponSeconds()));
+                    notice.setText(hud.bossWarning() ? getString(R.string.hud_boss_warning) : hud.notice());
+                    notice.setVisibility(hud.bossWarning() || !hud.notice().isEmpty() ? View.VISIBLE : View.GONE);
+                    bossBar.setVisibility(hud.bossHealth() > 0 ? View.VISIBLE : View.GONE);
+                    bossBar.setProgress(hud.bossHealth());
+                    bomb.setEnabled(hud.bombs() > 0 && hud.health() > 0);
+                    bomb.setText(getString(R.string.hud_bomb_count, hud.bombs()));
+                    if (battleMode && battleStarted && hud.score() != lastSentScore) {
+                        lastSentScore = hud.score();
+                        battleClient.sendScore(hud.score());
                     }
                 }));
         FrameLayout gameContainer = findViewById(R.id.game_container);
@@ -156,13 +185,13 @@ public class GameActivity extends Activity {
 
     private void updatePlayback() {
         boolean active = resumed && pauseDialog == null && !isFinishing();
-        if (audio != null) audio.setActive(active);
-        boolean battleCanPlay = !battleMode || (battleStarted && !localBattleDead);
+        if (audio != null) audio.setActive(active && (!battleMode || battleStarted && !battleInterrupted));
+        boolean battleCanPlay = !battleMode || (battleStarted && !localBattleDead && !battleInterrupted);
         if (surface != null) surface.setActive(active && finalScore == null && battleCanPlay);
     }
 
     private void showPause() {
-        if (finalScore != null || pauseDialog != null || isFinishing()) return;
+        if (finalScore != null || pauseDialog != null || battleInterrupted || isFinishing()) return;
         pauseDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.game_paused)
                 .setMessage(R.string.game_pause_message)
@@ -213,9 +242,9 @@ public class GameActivity extends Activity {
     private void connectBattle() {
         String host = getIntent().getStringExtra(BATTLE_HOST);
         int port = getIntent().getIntExtra(BATTLE_PORT, 8888);
-        battleClient = new BattleClient(host, port, new BattleClient.Listener() {
+        battleClient = new BattleClient(host, port, difficulty, new BattleClient.Listener() {
             @Override public void onConnected() {
-                main.post(() -> battleStatus.setText("已连接，等待另一位玩家…"));
+                main.post(() -> battleStatus.setText("已连接，等待同难度玩家…"));
             }
 
             @Override public void onStart() {
@@ -243,23 +272,27 @@ public class GameActivity extends Activity {
             }
 
             @Override public void onError(String message) {
-                main.post(() -> {
-                    if (isFinishing()) return;
-                    battleStatus.setText(message);
-                    Toast.makeText(GameActivity.this, message, Toast.LENGTH_LONG).show();
-                    if (!battleStarted) finish();
-                });
+                main.post(() -> interruptBattle(message));
             }
 
             @Override public void onDisconnected() {
-                main.post(() -> {
-                    if (!isFinishing() && finalScore == null) {
-                        battleStatus.setText("服务器已断开");
-                    }
-                });
+                main.post(() -> interruptBattle("服务器已断开"));
             }
         });
         battleClient.connect();
+    }
+
+    private void interruptBattle(String message) {
+        if (isFinishing() || isDestroyed() || finalScore != null || battleInterrupted) return;
+        battleInterrupted = true;
+        if (pauseDialog != null) pauseDialog.dismiss();
+        updatePlayback();
+        if (audio != null) audio.setActive(false);
+        battleStatus.setText(message);
+        new AlertDialog.Builder(this).setTitle("对局中断").setMessage(message)
+                .setPositiveButton(R.string.back_to_menu, (dialog, which) -> finish())
+                .setOnCancelListener(dialog -> finish())
+                .show();
     }
 
     private void onLocalBattleDead(int score) {
@@ -331,15 +364,14 @@ public class GameActivity extends Activity {
                 .create();
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> uploadScore(dialog, score));
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            if (!saveScore(score)) return;
-            dialog.dismiss();
-            Intent intent = new Intent(this, RankActivity.class);
-            intent.putExtra(DIFFICULTY, difficulty.name());
-            startActivity(intent);
+        View replay = resultForm.findViewById(R.id.replay_round);
+        replay.setVisibility(completedBattle ? View.GONE : View.VISIBLE);
+        replay.setOnClickListener(view -> {
+            startActivity(new Intent(getIntent()));
             finish();
         });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> uploadScore(dialog, score));
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> saveScore(dialog, score));
     }
 
     private PlayerScore scoreEntry(int score) {
@@ -375,14 +407,30 @@ public class GameActivity extends Activity {
         });
     }
 
-    private boolean saveScore(int score) {
-        try (ScoreDao dao = ScoreStorage.open(this)) {
-            dao.addScore(scoreEntry(score));
-            return true;
-        } catch (IOException e) {
-            Log.e("GameActivity", "Cannot save score", e);
-            Toast.makeText(this, "保存失败，请重试", Toast.LENGTH_SHORT).show();
-            return false;
-        }
+    private void saveScore(AlertDialog dialog, int score) {
+        Button save = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        save.setEnabled(false);
+        PlayerScore entry = scoreEntry(score);
+        var context = getApplicationContext();
+        MatchHistory.IO.execute(() -> {
+            try (ScoreDao dao = ScoreStorage.open(context)) {
+                dao.addScore(entry);
+            } catch (IOException e) {
+                Log.e("GameActivity", "Cannot save score", e);
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed() && dialog.isShowing()) {
+                        save.setEnabled(true);
+                        Toast.makeText(this, "保存失败，请重试", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return;
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                dialog.dismiss();
+                startActivity(new Intent(this, RankActivity.class).putExtra(DIFFICULTY, difficulty.name()));
+                finish();
+            });
+        });
     }
 }

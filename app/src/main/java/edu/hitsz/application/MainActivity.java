@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.widget.Switch;
+import android.view.View;
 import edu.hitsz.aircraftwar.R;
 
 public class MainActivity extends Activity {
@@ -12,6 +13,17 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
+        findViewById(R.id.flight_banner).setClipToOutline(true);
+        for (int route : new int[]{R.id.easy, R.id.normal, R.id.hard}) {
+            View card = (View) findViewById(route).getParent();
+            card.setClipToOutline(true);
+            float scale = getResources().getConfiguration().fontScale;
+            if (scale > 1f) {
+                var params = card.getLayoutParams();
+                params.height = Math.round(params.height * scale);
+                card.setLayoutParams(params);
+            }
+        }
         SharedPreferences settings = getSharedPreferences("settings", MODE_PRIVATE);
         Switch sound = findViewById(R.id.sound);
         sound.setChecked(settings.getBoolean("sound", true));

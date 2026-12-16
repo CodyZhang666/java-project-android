@@ -7,7 +7,7 @@ import java.util.List;
 
 public class AceEnemy extends AbstractAircraft {
     private int directionX = 1;
-    private int xBoundary = 80;
+
 
     public AceEnemy(int x, int y, int speedX, int speedY, int hp) {
         super(x, y, speedX, speedY, hp);
@@ -16,10 +16,10 @@ public class AceEnemy extends AbstractAircraft {
 
     @Override
     public void forward() {
-        locationX += speedX * directionX;
-        if (locationX <= xBoundary || locationX >= GameField.WIDTH - xBoundary) {
-            directionX = -directionX;
-        }
+        int margin = getWidth() / 2;
+        locationX = Math.max(margin, Math.min(GameField.WIDTH - margin, locationX + speedX * directionX));
+        if (locationX == margin) directionX = 1;
+        else if (locationX == GameField.WIDTH - margin) directionX = -1;
         locationY += speedY;
         if (locationY >= GameField.HEIGHT) vanish();
     }

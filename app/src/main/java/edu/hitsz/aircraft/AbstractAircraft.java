@@ -35,6 +35,10 @@ public abstract class AbstractAircraft extends AbstractFlyingObject implements E
 
     public int getHp() { return hp; }
 
+    public void configureFlight(int descent) {
+        speedY = descent;
+    }
+
     public abstract List<BaseBullet> shoot();
 
     // 观察者接口默认空实现，子类按需覆盖

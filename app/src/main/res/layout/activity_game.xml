@@ -1,6 +1,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:background="@color/ui_background">
+    <TextView android:id="@+id/hud_sector" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingStart="16dp"
+        android:paddingEnd="16dp" android:paddingTop="6dp" android:textColor="@color/text_secondary"
+        android:textSize="13sp"/>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical"
         android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp">
@@ -13,6 +17,9 @@
             android:orientation="vertical" android:paddingEnd="8dp">
             <TextView style="@style/HudLabel" android:text="@string/hud_health"/>
             <TextView android:id="@+id/hud_hp" style="@style/HudValue" android:textColor="@color/accent"/>
+            <ProgressBar android:id="@+id/hud_health_bar" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="5dp"
+                android:progressTint="@color/accent" android:contentDescription="@string/hud_health"/>
         </LinearLayout>
         <LinearLayout android:id="@+id/battle_rival_column" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp"
@@ -28,5 +35,25 @@
         android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="6dp"
         android:textColor="@color/text_secondary" android:textSize="13sp"/>
     <FrameLayout android:id="@+id/game_container" android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_weight="1"/>
+        android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:gravity="center_horizontal" android:padding="12dp">
+            <TextView android:id="@+id/hud_notice" android:layout_width="wrap_content"
+                android:layout_height="wrap_content" android:paddingHorizontal="12dp" android:paddingVertical="6dp"
+                android:background="@drawable/flight_badge" android:textColor="@color/rank_first_text"
+                android:accessibilityLiveRegion="polite" android:visibility="gone"/>
+            <ProgressBar android:id="@+id/hud_boss_bar" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="6dp"
+                android:progressTint="#FF8067" android:contentDescription="@string/hud_boss_health"
+                android:visibility="gone"/>
+        </LinearLayout>
+    </FrameLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="16dp" android:paddingEnd="12dp">
+        <TextView android:id="@+id/hud_weapon" style="@style/HudLabel" android:layout_width="0dp"
+            android:layout_weight="1" android:textSize="14sp"/>
+        <Button android:id="@+id/use_bomb" style="@style/CompactButton"
+            android:minWidth="82dp" android:textColor="@color/rank_first_text"/>
+    </LinearLayout>
 </LinearLayout>

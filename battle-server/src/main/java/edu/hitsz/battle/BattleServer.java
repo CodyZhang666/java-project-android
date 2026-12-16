@@ -9,6 +9,9 @@ import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -22,7 +25,9 @@ public final class BattleServer {
     private static final int PORT = 8888;
     private static final Object MATCH_LOCK = new Object();
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
-    private static Client waiting;
+    private static final Map<String, Client> WAITING = new HashMap<>();
+    private static final Set<String> DIFFICULTIES = Set.of("EASY", "NORMAL", "HARD");
+    private static final Pattern DIFFICULTY = Pattern.compile("\"difficulty\"\\s*:\\s*\"([A-Z]+)\"");
 
     private BattleServer() { }
 
@@ -32,21 +37,19 @@ public final class BattleServer {
             while (true) {
                 Client client = new Client(server.accept(), NEXT_ID.getAndIncrement());
                 System.out.println("Player " + client.id + " connected");
-                pair(client);
                 new Thread(client::readLoop, "battle-player-" + client.id).start();
             }
         }
     }
 
-    private static void pair(Client client) {
+    private static void pair(Client client, String difficulty) {
         synchronized (MATCH_LOCK) {
-            if (waiting == null) {
-                waiting = client;
+            Client first = WAITING.remove(difficulty);
+            if (first == null) {
+                WAITING.put(difficulty, client);
                 client.send("{\"type\":\"WAITING\"}");
                 return;
             }
-            Client first = waiting;
-            waiting = null;
             Room room = new Room(first, client);
             first.room = room;
             client.room = room;
@@ -56,7 +59,7 @@ public final class BattleServer {
 
     private static void disconnected(Client client) {
         synchronized (MATCH_LOCK) {
-            if (waiting == client) waiting = null;
+            WAITING.values().removeIf(waiting -> waiting == client);
         }
         if (client.room != null) client.room.disconnected(client);
         System.out.println("Player " + client.id + " disconnected");
@@ -79,6 +82,15 @@ public final class BattleServer {
 
         void readLoop() {
             try {
+                socket.setSoTimeout(10000);
+                String join = in.readLine();
+                String difficulty = join == null ? "" : Room.value(DIFFICULTY, join);
+                if (!DIFFICULTIES.contains(difficulty) || !"JOIN".equals(Room.value(Room.TYPE, join))) {
+                    send("{\"type\":\"ERROR\",\"message\":\"请更新客户端并选择难度\"}");
+                    return;
+                }
+                socket.setSoTimeout(0);
+                pair(this, difficulty);
                 String line;
                 while ((line = in.readLine()) != null) {
                     Room current = room;
@@ -127,14 +139,16 @@ public final class BattleServer {
         }
 
         synchronized void receive(Client sender, String line) {
-            if (finished) return;
+            if (finished || (sender == first ? firstDead : secondDead)) return;
             String type = value(TYPE, line);
+            if (!"SCORE".equals(type) && !"DEAD".equals(type)) return;
+            int score = number(line);
+            if (score < 0) return;
             if ("SCORE".equals(type)) {
-                int score = number(line);
                 setScore(sender, score);
                 opponent(sender).send("{\"type\":\"RIVAL_SCORE\",\"score\":" + score + "}");
             } else if ("DEAD".equals(type)) {
-                setScore(sender, number(line));
+                setScore(sender, score);
                 setDead(sender);
                 opponent(sender).send("{\"type\":\"RIVAL_DEAD\"}");
                 if (firstDead && secondDead) finish();
@@ -183,7 +197,11 @@ public final class BattleServer {
 
         private static int number(String text) {
             Matcher matcher = SCORE.matcher(text);
-            return matcher.find() ? Integer.parseInt(matcher.group(1)) : 0;
+            try {
+                return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
+            } catch (NumberFormatException e) {
+                return -1;
+            }
         }
     }
 }

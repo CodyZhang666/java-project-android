@@ -5,6 +5,7 @@ import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.SoundPool;
 import android.os.Handler;
+import android.os.SystemClock;
 import edu.hitsz.aircraftwar.R;
 import java.util.HashSet;
 import java.util.Set;
@@ -21,6 +22,7 @@ final class GameAudio {
     private boolean bossPresent;
     private boolean finished;
     private boolean active;
+    private long lastHitAt = -100;
 
     GameAudio(Context context, Handler handler) {
         normal = MediaPlayer.create(context, R.raw.bgm);
@@ -52,7 +54,13 @@ final class GameAudio {
         updateMusic();
     }
 
-    void playHit() { play(hit); }
+    void playHit() {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastHitAt >= 90) {
+            lastHitAt = now;
+            play(hit);
+        }
+    }
 
     void playSupply(boolean isBomb) { play(isBomb ? bomb : supply); }
 

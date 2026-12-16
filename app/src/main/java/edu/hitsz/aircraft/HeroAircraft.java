@@ -9,6 +9,7 @@ import java.util.List;
 
 public class HeroAircraft extends AbstractAircraft {
     private int shootNum = 1;
+    private String weapon = "标准火力";
     private int power = 20;
     private int direction = -1;
     private int strategyTimeRemaining;
@@ -33,20 +34,27 @@ public class HeroAircraft extends AbstractAircraft {
 
     public void setScatterStrategy() {
         setShootStrategy(new ScatterShootStrategy(true));
-        System.out.println("FireSupply active! Switch to Scatter.");
+        weapon = "散射火力";
+        shootNum = 3;
         scheduleReset();
     }
 
     public void setRingStrategy() {
         setShootStrategy(new RingShootStrategy(true));
-        System.out.println("FirePlusSupply active! Switch to Ring.");
+        weapon = "环形火力";
+        shootNum = 8;
         scheduleReset();
     }
 
     public void resetToStraight() {
         setShootStrategy(new StraightShootStrategy(true));
-        System.out.println("Power-up expired, reset to straight shoot.");
+        weapon = "标准火力";
+        shootNum = 1;
     }
+
+    public int weaponTimeRemaining() { return strategyTimeRemaining; }
+
+    public String weaponLabel() { return weapon; }
 
     private void scheduleReset() {
         strategyTimeRemaining = 10000;
